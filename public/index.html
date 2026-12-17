@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MALIBET - Cotes en direct</title>
+<style>
+body{margin:0;font-family:Arial;background:#0b1220;color:white}
+header{background:#f5c518;color:black;padding:14px;text-align:center}
+header h1{margin:0;font-size:26px}
+header p{margin:2px;font-size:13px}
+.bar{display:flex;gap:6px;overflow:auto;padding:10px;background:#111c33}
+.bar button{background:#1e2e55;color:white;border:1px solid #334477;padding:9px 12px;border-radius:20px;white-space:nowrap}
+.bar button.on{background:#f5c518;color:black;font-weight:bold}
+.wrap{padding:10px;padding-bottom:80px}
+.card{background:#16223f;border:1px solid #2a3d6b;border-radius:12px;padding:12px;margin-bottom:10px}
+.card b{font-size:15px}
+.odds{display:flex;gap:8px;margin-top:10px}
+.odds button{flex:1;background:#f5c518;border:none;padding:12px;border-radius:10px;font-weight:bold;font-size:15px}
+.small{font-size:12px;color:#aab8d8}
+.top{position:fixed;bottom:0;left:0;right:0;background:#111c33;padding:10px;text-align:center;border-top:1px solid #334477}
+.top button{background:#22c55e;color:white;border:none;padding:12px 20px;border-radius:10px;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h1>MALIBET</h1><p>Football • NBA • Cotes en direct - Mali</p></header>
+<div class="bar" id="sports"></div>
+<div class="wrap"><div id="list">Chargement des matchs...</div></div>
+<div class="top"><button onclick="alert('Ticket - bientot disponible')">VOIR MON TICKET</button></div>
+<script>
+  let SPORT='soccer';
+let TICKET=[];
+const SPORTS=[
+['soccer','⚽ Football'],
+['basketball_nba','🏀 NBA'],
+['americanfootball_nfl','🏈 NFL'],
+['tennis_atp','🎾 Tennis']
+];
+function bar(){
+document.getElementById('sports').innerHTML=SPORTS.map(s=>`<button class="${s[0]==SPORT?'on':''}" onclick="choix('${s[0]}')">${s[1]}</button>`).join('');
+}
+function choix(s){SPORT=s;bar();load();}
+async function load(){
+document.getElementById('list').innerHTML='Chargement des matchs...';
+try{
+let r=await fetch('/api/odds?sport='+SPORT);
+let d=await r.json();
+let games=d.data||d||[];
+if(!games.length){document.getElementById('list').innerHTML='Aucun match pour le moment. Reviens dans quelques minutes.';return;}
+document.getElementById('list').innerHTML=games.map(g=>card(g)).join('');
+}catch(e){
+document.getElementById('list').innerHTML='Erreur reseau. Verifie ta connexion et reessaie.';
+}
+}
+function card(g){
+let home=g.home_team||g.home||'Domicile';
+let away=g.away_team||g.away||'Exterieur';
+let time=g.commence_time?new Date(g.commence_time).toLocaleString('fr-FR'):''; 
+let b=g.bookmakers&&g.bookmakers[0];
+let m=b&&b.markets&&b.markets[0];
+let o=m&&m.outcomes||[];
+let h=o.find(x=>x.name==home);
+let a=o.find(x=>x.name==away);
+let dr=o.find(x=>x.name=='Draw');
+return `<div class="card"><b>${home} vs ${away}</b><div class="small">${time}</div><div class="odds">
+<button onclick="add('${home}',${h?h.price:1})">${home}<br>${h?h.price:'-'}</button>
+${dr?`<button onclick="add('Nul',${dr.price})">Nul<br>${dr.price}</button>`:''}
+<button onclick="add('${away}',${a?a.price:1})">${away}<br>${a?a.price:'-'}</button>
+</div></div>`;
+}
+function add(nom,cote){alert(nom+' - Cote '+cote+' ajoute au ticket');}
+bar();load();</script>
+</body>
+</html>
