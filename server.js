@@ -18,8 +18,10 @@ let db = null;
 try {
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
     const admin = require("firebase-admin");
+    const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    if (sa.private_key) sa.private_key = sa.private_key.replace(/\\n/g, "\n");
     admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
+      credential: admin.credential.cert(sa),
       databaseURL: process.env.FIREBASE_DATABASE_URL || "https://malibet-30033-default-rtdb.firebaseio.com"
     });
     db = admin.database();
