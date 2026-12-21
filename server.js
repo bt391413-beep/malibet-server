@@ -18,8 +18,11 @@ let db = null;
 try {
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
     const admin = require("firebase-admin");
-    const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-    if (sa.private_key) sa.private_key = sa.private_key.replace(/\\n/g, "\n");
+    let raw = process.env.FIREBASE_SERVICE_ACCOUNT
+      .replace("compte_de_service", "service_account")
+      .replace("END CLÉ PRIVÉE", "END PRIVATE KEY");
+    const sa = JSON.parse(raw);
+    if (sa.private_key) sa.private_key = sa.private_key.replace(/\\n/g, "\n").replace(/ /g, "").replace("BEGINPRIVATEKEY", "BEGIN PRIVATE KEY").replace("ENDPRIVATEKEY", "END PRIVATE KEY");
     admin.initializeApp({
       credential: admin.credential.cert(sa),
       databaseURL: process.env.FIREBASE_DATABASE_URL || "https://malibet-30033-default-rtdb.firebaseio.com"
