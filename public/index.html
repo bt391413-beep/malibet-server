@@ -1,117 +1,474 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MALIBET - Cotes en direct</title>
-<style>
-body{margin:0;font-family:Arial;background:#0b1220;color:white}
-header{background:#f5c518;color:black;padding:14px;text-align:center}
-header h1{margin:0;font-size:26px}
-header p{margin:2px;font-size:13px}
-.bar{display:flex;gap:6px;overflow:auto;padding:10px;background:#111c33}
-.bar button{background:#1e2e55;color:white;border:1px solid #334477;padding:9px 12px;border-radius:20px;white-space:nowrap}
-.bar button.on{background:#f5c518;color:black;font-weight:bold}
-.wrap{padding:10px;padding-bottom:150px}
-.card{background:#16223f;border:1px solid #2a3d6b;border-radius:12px;padding:12px;margin-bottom:10px}
-.card b{font-size:15px}
-.odds{display:flex;gap:8px;margin-top:10px}
-.odds button{flex:1;background:#f5c518;border:none;padding:12px;border-radius:10px;font-weight:bold;font-size:15px}
-.odds button.sel{background:#22c55e;color:white}
-.small{font-size:12px;color:#aab8d8}
-.top{position:fixed;bottom:0;left:0;right:0;background:#111c33;padding:10px;border-top:1px solid #334477}
-.top button{width:100%;background:#22c55e;color:white;border:none;padding:12px;border-radius:10px;font-weight:bold}
-.ticket{display:none;background:#0b1220;border:1px solid #334477;border-radius:10px;padding:10px;margin-top:10px;text-align:left}
-.ticket.open{display:block}
-.trow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #22335e;font-size:13px}
-.trow button{background:#ef4444;color:white;border:none;border-radius:6px;padding:4px 8px}
-.row{display:flex;justify-content:space-between;margin:6px 0;font-size:14px}
-.row b{color:#f5c518}
-input{width:100%;padding:10px;border-radius:8px;border:1px solid #334477;background:#16223f;color:white;font-size:16px;box-sizing:border-box}
-.place{width:100%;background:#f5c518;color:black;border:none;padding:12px;border-radius:10px;font-weight:bold;margin-top:10px}
-</style>
-</head>
-<body>
-<header><h1>MALIBET</h1><p>Football - NBA - Cotes en direct - Mali</p></header>
-<div class="bar" id="sports"></div>
-<div class="wrap"><div id="list">Chargement des matchs...</div></div>
-<div class="top">
-<button id="ticketBtn" onclick="toggleTicket()">VOIR MON TICKET (0)</button>
-<div id="ticketBox" class="ticket"></div>
-</div>
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MALIBET</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script>
-let SPORT='soccer_epl';
-let TICKET=[];
-let MISE=1000;
-const SPORTS=[
-['soccer_epl','Football'],
-['basketball_nba','NBA'],
-['americanfootball_nfl','NFL'],
-['tennis_atp_singles','Tennis']
-];
-function bar(){
-document.getElementById('sports').innerHTML=SPORTS.map(s=>`<button class="${s[0]==SPORT?'on':''}" onclick="choix('${s[0]}')">${s[1]}</button>`).join('');
+var firebaseConfig={apiKey:"TA_CLE_FIREBASE_ICI",authDomain:"malibet-30033.firebaseapp.com",databaseURL:"https://malibet-30033-default-rtdb.firebaseio.com",projectId:"malibet-30033",storageBucket:"malibet-30033.firebasestorage.app",messagingSenderId:"533714794227",appId:"1:533714794227:web:9845198a4e24f5bfd76986",measurementId:"G-NEFHMN2BPX"};
+firebase.initializeApp(firebaseConfig);var DB=firebase.database();
+var JEMENI_TEST_PHONE="98745632";
+var PAY_LINK="https://jemeni.net/sandbox/products/malibet-1796447249/order/depot-malibet-1796447249";
+var NUM_WAVE="71551763"; var NUM_ORANGE="71551763"; var NUM_MOOV="61354995";
+var API_FOOTBALL_CHARGE=false;
+function creerMatchSecours(e1,e2,league,type,c1,c2){
+  return {equipe1:e1,equipe2:e2,date:"AUJ - 20:00",league:league,type:type,s1:0,s2:0,mi1:0,mi2:0,corners:0,jaunes:0,penalty:0,rouge:0,but15:0,premier:0,buteur:0,passeur:0,tirs:0,min:"",statut:"A VENIR",cote1:c1,coteX:3.10,cote2:c2};
 }
-function choix(s){SPORT=s;bar();load();}
-async function load(){
-document.getElementById('list').innerHTML='Chargement des matchs...';
-try{
-let r=await fetch('/api/odds?sport='+SPORT);
-let d=await r.json();
-let games=Array.isArray(d)?d:[];
-if(!games.length){document.getElementById('list').innerHTML='Aucun match pour le moment. Reviens dans quelques minutes.';return;}
-document.getElementById('list').innerHTML=games.map(g=>card(g)).join('');
-}catch(e){
-document.getElementById('list').innerHTML='Erreur reseau. Verifie ta connexion et reessaie.';
+async function chargerMatchsAPI(){
+  if(API_FOOTBALL_CHARGE) return;
+  if(typeof MATCHS==="undefined") return;
+  var list=document.getElementById("list");
+  if(list) list.innerHTML="<p style='padding:15px'>Chargement des matchs...</p>";
+  var secours=[
+    creerMatchSecours("Los Angeles Lakers","Boston Celtics","NBA","BASKET",1.85,1.95),
+    creerMatchSecours("Golden State Warriors","Miami Heat","NBA","BASKET",1.70,2.10),
+    creerMatchSecours("Novak Djokovic","Carlos Alcaraz","ATP Finals","TENNIS",1.90,1.90),
+    creerMatchSecours("Coco Gauff","Iga Swiatek","WTA Finals","TENNIS",2.00,1.75)
+  ];
+  try{
+    var jourAuj=new Date().toDateString();
+    var jourCache=localStorage.getItem("malibet_jour_v3");
+    var matchsCache=localStorage.getItem("malibet_matchs_v3");
+    if(jourCache===jourAuj && matchsCache){
+      var cached=JSON.parse(matchsCache).filter(function(m){return !(m.dateObj && Date.now()>=m.dateObj);});
+      if(cached.length>0){
+        MATCHS.length=0; cached.forEach(function(m){MATCHS.push(m);});
+        API_FOOTBALL_CHARGE=true;
+        if(typeof afficher==="function") afficher();
+        return;
+      }
+    }
+  }catch(e){}
+  var sports=[
+    {key:"soccer_epl",type:"FOOTBALL"},
+    {key:"soccer_spain_la_liga",type:"FOOTBALL"},
+    {key:"soccer_france_ligue_one",type:"FOOTBALL"},
+    {key:"soccer_italy_serie_a",type:"FOOTBALL"},
+    {key:"soccer_germany_bundesliga",type:"FOOTBALL"},
+    {key:"soccer_uefa_champs_league",type:"FOOTBALL"},
+    {key:"soccer_uefa_europa_league",type:"FOOTBALL"},
+    {key:"soccer_saudi_pro_league",type:"FOOTBALL"},
+    {key:"soccer_usa_mls",type:"FOOTBALL"},
+    {key:"soccer_brazil_serie_a",type:"FOOTBALL"},
+    {key:"soccer_turkey_super_league",type:"FOOTBALL"},
+    {key:"basketball_nba",type:"BASKET"},
+    {key:"basketball_euroleague",type:"BASKET"},
+    {key:"americanfootball_nfl",type:"AMERICAIN"}
+  ];
+  var tous=[];
+  for(var i=0;i<sports.length;i++){
+    try{
+      var res=await fetch("/api/odds?sport="+sports[i].key);
+      if(!res.ok) continue;
+      var data=await res.json();
+      if(!Array.isArray(data)) continue;
+      data.forEach(function(m){m._type=sports[i].type;tous.push(m);});
+    }catch(e){}
+  }
+  var matchsMali=MATCHS.filter(function(m){return m.league==="Ligue 1 Mali";});
+  var nouveaux=[];
+  tous.forEach(function(m){
+    var heure=new Date(m.commence_time);
+    if(heure<=new Date()) return;
+    var book=m.bookmakers&&m.bookmakers[0]; if(!book) return;
+    var market=book.markets&&book.markets[0]; if(!market) return;
+    var o1=market.outcomes.find(function(o){return o.name===m.home_team;});
+    var oX=market.outcomes.find(function(o){return o.name==="Draw";});
+    var o2=market.outcomes.find(function(o){return o.name===m.away_team;});
+    nouveaux.push({equipe1:m.home_team,equipe2:m.away_team,date:heure.toLocaleString(),dateObj:heure.getTime(),league:m.sport_title,type:m._type,s1:0,s2:0,mi1:0,mi2:0,corners:0,jaunes:0,penalty:0,rouge:0,but15:0,premier:0,buteur:0,passeur:0,tirs:0,min:"",statut:"A VENIR",cote1:o1?o1.price:1.90,coteX:oX?oX.price:3.10,cote2:o2?o2.price:1.90});
+  });
+  MATCHS.length=0;
+  matchsMali.forEach(function(m){MATCHS.push(m);});
+  nouveaux.slice(0,150).forEach(function(m){MATCHS.push(m);});
+  if(!MATCHS.find(function(m){return m.type==="BASKET";})) secours.filter(function(m){return m.type==="BASKET";}).forEach(function(m){MATCHS.push(m);});
+  if(!MATCHS.find(function(m){return m.type==="TENNIS";})) secours.filter(function(m){return m.type==="TENNIS";}).forEach(function(m){MATCHS.push(m);});
+  try{localStorage.setItem("malibet_jour_v3",new Date().toDateString());localStorage.setItem("malibet_matchs_v3",JSON.stringify(MATCHS));}catch(e){}
+  API_FOOTBALL_CHARGE=true;
+  if(typeof afficher==="function") afficher();
 }
-}
-function card(g){
-let home=g.home_team||'Domicile';
-let away=g.away_team||'Exterieur';
-let match=home+' vs '+away;
-let time=g.commence_time?new Date(g.commence_time).toLocaleString('fr-FR'):'';
-let b=g.bookmakers&&g.bookmakers[0];
-let m=b&&b.markets&&b.markets[0];
-let o=(m&&m.outcomes)||[];
-let h=o.find(x=>x.name===home);
-let a=o.find(x=>x.name===away);
-let dr=o.find(x=>x.name==='Draw');
-function sel(nom){let t=TICKET.find(x=>x.match===match);return t&&t.choix===nom?'sel':'';}
-function esc(s){return s.replace(/'/g,"").replace(/"/g,"");}
-return `<div class="card"><b>${home} vs ${away}</b><div class="small">${time}</div><div class="odds">
-<button class="${sel(home)}" onclick="add('${esc(match)}','${esc(home)}',${h?h.price:1})">${home}<br>${h?h.price:'-'}</button>
-${dr?`<button class="${sel('Nul')}" onclick="add('${esc(match)}','Nul',${dr.price})">Nul<br>${dr.price}</button>`:''}
-<button class="${sel(away)}" onclick="add('${esc(match)}','${esc(away)}',${a?a.price:1})">${away}<br>${a?a.price:'-'}</button>
-</div></div>`;
-}
-function add(match,choix,cote){
-let ex=TICKET.findIndex(x=>x.match===match);
-if(ex>=0){TICKET[ex]={match,choix,cote};}
-else{TICKET.push({match,choix,cote});}
-renderTicket();
-load();
-}
-function removeSel(i){TICKET.splice(i,1);renderTicket();load();}
-function clearTicket(){TICKET=[];renderTicket();load();}
-function toggleTicket(){
-document.getElementById('ticketBox').classList.toggle('open');
-renderTicket();
-}
-function renderTicket(){
-let btn=document.getElementById('ticketBtn');
-btn.textContent='VOIR MON TICKET ('+TICKET.length+')';
-let box=document.getElementById('ticketBox');
-if(!TICKET.length){box.innerHTML='<div class="small">Ton ticket est vide. Clique sur une cote pour ajouter.</div>';return;}
-let total=TICKET.reduce((s,x)=>s*x.cote,1);
-let gain=Math.round(MISE*total);
-box.innerHTML=TICKET.map((t,i)=>`<div class="trow"><span>${t.match}<br><b>${t.choix} - ${t.cote}</b></span><button onclick="removeSel(${i})">X</button></div>`).join('')
-+`<div class="row"><span>Mise (FCFA)</span><input id="miseInput" type="number" value="${MISE}" oninput="MISE=Number(this.value||0);renderTicket()"></div>`
-+`<div class="row"><span>Cote totale</span><b>${total.toFixed(2)}</b></div>`
-+`<div class="row"><span>Gain possible</span><b>${gain.toLocaleString('fr-FR')} FCFA</b></div>`
-+`<button class="place" onclick="alert('Ticket valide ! Gain possible : ${gain.toLocaleString('fr-FR')} FCFA')">PLACER LE TICKET</button>`
-+`<div style="text-align:center;margin-top:8px"><a href="#" onclick="clearTicket();return false" style="color:#aab8d8;font-size:12px">Effacer tout</a></div>`;
-}
-bar();load();renderTicket();
 </script>
-</body>
-</html>
+<style>body{margin:0;font-family:Arial;background:#0a1a3a;color:#fff;padding-bottom:170px}header{background:#0a1a3a;padding:12px}.topRow{display:flex;justify-content:space-between;align-items:flex-start}.logo{font-size:28px;font-weight:900;color:#ffcc00}.soldeTop{text-align:right;color:#00e676;font-weight:900;font-size:14px;line-height:1.4}.btnRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}button{border:0;border-radius:8px;padding:10px 12px;font-weight:900;cursor:pointer}.w{background:#fff;color:#000}.y{background:#ffcc00;color:#000}.g{background:#00a651;color:#fff}.o{background:#ff6a00;color:#fff}.catRow{display:flex;gap:6px;overflow-x:auto;padding:10px;background:#123a6d;white-space:nowrap}.catRow button{background:transparent;color:#fff}.catRow button.on{background:#ffcc00;color:#000}.catRow button.btnCasino{background:#ff6a00;color:#fff}.catRow button.btnCasino.on{background:#ffcc00;color:#000}.filtRow{display:flex;gap:6px;padding:8px 10px}.filtRow button{background:#1a4a8a;color:#fff}.filtRow button.on{background:#fff;color:#000}.match{background:#123a6d;color:#fff;margin:10px;border-radius:12px;padding:12px;cursor:pointer}.mh{font-weight:900}.q{font-weight:900;margin:12px 0 6px;color:#ffcc00;font-size:14px}.sec{font-weight:900;margin:14px 0 4px;color:#fff;font-size:15px;background:#0a1a3a;padding:6px;border-radius:6px}.odd{background:#1a5a9a;color:#fff;border:0;padding:12px 6px;border-radius:10px;display:inline-block;margin:3px;cursor:pointer;font-size:13px;font-weight:700;text-align:center;width:31%;box-sizing:border-box}.odd.sel{background:#ffcc00;color:#000}.odd2{width:48%}.modal{display:none;position:fixed;inset:0;background:#000a;z-index:99;align-items:center;justify-content:center;padding:12px}.modal.open{display:flex}.box{background:#fff;color:#111;width:100%;max-width:460px;border-radius:12px;padding:14px;max-height:92vh;overflow:auto}input,select,textarea{width:100%;padding:11px;margin:5px 0;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #ddd;padding:6px;text-align:center}.detailHead{background:#1a0a3a;padding:16px;text-align:center;border-radius:12px;margin:10px}.btnBack{background:#fff;color:#000;padding:10px 14px;border-radius:8px;font-weight:900;float:left}.vs{font-size:32px;font-weight:900;margin:10px 0}.teamName{font-size:18px;font-weight:900}.opBtn{width:32%;padding:12px;font-weight:900;border:2px solid #ddd;background:#fff}.opBtn.on{border-color:#00a651;background:#e8ffe8}.payBox{background:#f0fff0;border:2px solid #00a651;padding:10px;border-radius:10px;margin-top:8px;text-align:center}.ticketSimple{border:2px solid #00a651;border-radius:10px;padding:8px;margin:8px 0;background:#f0fff0}.ticketCombine{border:2px solid #1a4a8a;border-radius:10px;padding:8px;margin:8px 0;background:#eef4ff}.ligneMatch{border-bottom:2px dashed #999;padding:6px 0}.finTicket{text-align:center;font-weight:900;padding:6px;background:#000;color:#ffcc00;border-radius:6px;margin-top:6px}.filtreParis{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.filtreParis button{flex:1;background:#eee;color:#000;padding:10px 4px;font-size:12px}.filtreParis button.on{background:#0a1a3a;color:#fff}.filtreParis button.onG{background:#00a651;color:#fff}.filtreParis button.onP{background:#d00;color:#fff}.filtreParis button.onA{background:#ff9800;color:#fff}.casinoGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}.casinoCard{background:#123a6d;border:2px solid #ffcc00;border-radius:12px;padding:16px 10px;text-align:center;cursor:pointer}.casinoIcon{font-size:34px;margin-bottom:6px}.casinoTitle{font-weight:900;color:#ffcc00;font-size:15px}</style></head><body>
+<header><div class="topRow"><div class="logo">MALIBET</div><div class="soldeTop"><span id="solde">0</span> FCFA<br><span id="soldeBonusTxt" style="font-size:12px;color:#ffcc00;font-weight:900">🎁 Bonus : 0 F</span><br><span id="bienvenueTxt">Bienvenue</span> <span id="bonjourTel">---</span><br><span id="idJoueurTxt" style="font-size:11px;color:#ffcc00;font-weight:900"></span></div></div><div class="btnRow"><button id="btnLogin" class="w" onclick="openM('login')">Se connecter</button><button id="btnReg" class="y" onclick="openM('reg')">Inscription</button><button id="btnDepot" class="g" onclick="openM('depot')" style="display:none">+ Depot</button><button id="btnRetrait" class="o" onclick="openM('retrait')" style="display:none">Retrait</button><button id="btnMesParis" class="w" onclick="openM('mesparis')" style="display:none">Mes Paris</button></div></header>
+<div class="catRow"><button class="on" onclick="fermerCasino();filtrerCat('TOUS',this)">Tous</button><button onclick="fermerCasino();filtrerCat('FOOTBALL',this)">Football</button><button onclick="fermerCasino();filtrerCat('BASKET',this)">Basket</button><button onclick="fermerCasino();filtrerCat('TENNIS',this)">Tennis</button><button onclick="fermerCasino();filtrerCat('AMERICAIN',this)">USA</button><button onclick="fermerCasino();filtrerLive('LIVE')">EN DIRECT</button><button id="btnCasino" class="btnCasino" onclick="ouvrirCasino(this)">🎰 CASINO</button></div>
+<div class="filtRow" id="filtRow"><button class="on" onclick="filtrerLive('TOUS',this)">TOUS LES MATCHS</button><button onclick="filtrerLive('LIVE',this)">EN DIRECT</button><button onclick="filtrerLive('AVENIR',this)">Aujourd'hui</button><button onclick="filtrerLive('TERMINE',this)">Demain</button></div>
+<div id="list"></div>
+<div id="casinoView" style="display:none"><div class="sec" style="margin:10px;text-align:center;color:#ffcc00">🎰 ESPACE CASINO MALIBET</div><div class="casinoGrid"><div class="casinoCard" onclick="lancerJeuCasino('aviator')"><div class="casinoIcon">✈️</div><div class="casinoTitle">AVIATOR</div><div style="font-size:12px;margin-top:4px">Jeu Crash</div></div><div class="casinoCard" onclick="lancerJeuCasino('roulette')"><div class="casinoIcon">🎡</div><div class="casinoTitle">ROULETTE</div><div style="font-size:12px;margin-top:4px">Casino Direct</div></div><div class="casinoCard" onclick="lancerJeuCasino('slots')"><div class="casinoIcon">🍒</div><div class="casinoTitle">SLOTS 777</div><div style="font-size:12px;margin-top:4px">Machines à sous</div></div><div class="casinoCard" onclick="lancerJeuCasino('dice')"><div class="casinoIcon">🎲</div><div class="casinoTitle">DICE</div><div style="font-size:12px;margin-top:4px">Dés rapides</div></div></div></div>
+<div id="couponBar" style="position:fixed;right:0;bottom:0;left:0;background:#ffcc00;color:#000;padding:16px;font-weight:900;display:flex;justify-content:space-between;z-index:70;cursor:pointer" onclick="toggleC()"><span>🎫 Mon Coupon -</span><span><span id="cCount">0</span> selection</span><span id="couponFleche">▲ Ouvrir</span></div>
+<div id="c-body" style="display:none;position:fixed;left:0;right:0;bottom:52px;background:#fff;color:#111;padding:10px;z-index:60;max-height:420px;overflow:auto;border-top:4px solid #ffcc00"><div id="couponExplication" style="background:#fff3cd;padding:8px;border-radius:6px;margin:8px 0;font-size:13px"></div><table><tr><th>N°</th><th>Match</th><th>Question</th><th>Cote</th><th>X</th></tr><tbody id="cItems"><tr><td colspan="5">Clique sur une cote.</td></tr></tbody></table><div style="display:flex;gap:6px;margin:6px 0"><button id="btnSoldeReel" class="y" style="flex:1" onclick="choisirSource('reel')">💰 Solde Réel</button><button id="btnSoldeBonus" style="flex:1;background:#eee;padding:10px;border-radius:8px;font-weight:900" onclick="choisirSource('bonus')">🎁 Solde Bonus</button></div><p id="infoBonus" style="font-size:12px;color:#d00"></p><button class="y" onclick="setType('simple')">Simple</button> <button class="y" onclick="setType('combine')" style="background:#1a4a8a;color:#fff">Combine</button> <button class="y" onclick="viderCoupon()" style="background:#d00;color:#fff">VIDER</button><p>Type: <b id="typeTxt">Simple</b> | Cote: <b id="coteTot">1.00</b></p><input id="mise" type="number" value="1000"><p>Gain: <b id="gain">0</b> FCFA</p><button class="g" style="width:100%" onclick="placerPari()">PLACER PARI</button></div>
+<script>
+function ouvrirCasino(btn){document.querySelectorAll('.catRow button').forEach(function(b){b.classList.remove('on');});if(btn)btn.classList.add('on');document.getElementById('filtRow').style.display='none';document.getElementById('list').style.display='none';document.getElementById('couponBar').style.display='none';document.getElementById('c-body').style.display='none';document.getElementById('casinoView').style.display='block';}
+function fermerCasino(){document.getElementById('casinoView').style.display='none';document.getElementById('filtRow').style.display='flex';document.getElementById('list').style.display='block';document.getElementById('couponBar').style.display='flex';}
+function lancerJeuCasino(jeu){alert("Ouverture du jeu : "+jeu.toUpperCase());}
+</script>
+<style>
+.casinoTopBar{display:flex;gap:8px;padding:10px;background:#fff;align-items:center}
+.casinoTopBar .soldeBox{flex:1;background:#f0f4ff;padding:10px;border-radius:10px;font-weight:900;color:#000}
+.casinoTopBar .depotBtn{background:#00a651;color:#fff;padding:12px 10px;border-radius:10px;font-weight:900;border:0}
+.promoRow{display:flex;gap:10px;overflow-x:auto;padding:10px;background:#fff}
+.promoCard{min-width:130px;height:80px;border-radius:14px;color:#fff;padding:10px;font-weight:900;font-size:13px;display:flex;flex-direction:column;justify-content:flex-end}
+.filtreCasino{display:flex;gap:8px;overflow-x:auto;padding:10px;background:#fff;white-space:nowrap}
+.filtreCasino button{background:#eee;color:#000;padding:8px 14px;border-radius:20px;border:0;font-weight:700}
+.filtreCasino button.on{background:#0a6cff;color:#fff}
+.jeuxGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;background:#f0f2f5}
+.jeuCard{background:#fff;border-radius:14px;overflow:hidden;cursor:pointer;position:relative}
+.jeuImg{height:120px;display:flex;align-items:center;justify-content:center;font-size:52px;position:relative}
+.jeuBadge{position:absolute;top:8px;left:8px;background:#d00;color:#fff;padding:3px 8px;border-radius:10px;font-size:11px;font-weight:900}
+.jeuBadgeNew{background:#00a651}
+.jeuInfo{padding:8px;display:flex;justify-content:space-between;align-items:center}
+.jeuNom{font-weight:900;color:#111;font-size:14px}
+.jeuProv{font-size:12px;color:#666}
+.jeuStar{font-size:18px;color:#0a6cff}
+.bottomCasino{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;justify-content:space-around;padding:10px 0;border-top:1px solid #ddd;z-index:80}
+.bottomCasino div{text-align:center;font-size:12px;color:#666;font-weight:700}
+.bottomCasino div.on{color:#0a6cff}
+</style>
+<div id="casinoLobby" style="display:none;background:#f0f2f5;padding-bottom:80px">
+<div style="background:#fff;padding:12px;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:900;font-size:18px;color:#111">← Machines à sous</span><span>🔍</span></div>
+<div class="casinoTopBar"><div class="soldeBox">💳 <span id="soldeCasinoTop">0</span> F ⌄</div><button class="depotBtn" onclick="fermerCasinoLobby();openM('depot')">+ Effectuer un dépôt</button></div>
+<div class="promoRow"><div class="promoCard" style="background:linear-gradient(135deg,#1a1a2e,#ff9800)">👑 Pack de bienvenue jusqu'à...</div><div class="promoCard" style="background:linear-gradient(135deg,#0a1a3a,#d00)">🔔 Machine à sous de la semaine</div><div class="promoCard" style="background:linear-gradient(135deg,#000,#123a6d)">🎩 Joue et deviens une légende</div></div>
+<div class="filtreCasino"><button class="on" onclick="filtrerCasinoJeux('TOUS',this)">Populaires</button><button onclick="filtrerCasinoJeux('JACKPOT',this)">1xJackpot</button><button onclick="filtrerCasinoJeux('DROPS',this)">Drops & Wins</button><button onclick="filtrerCasinoJeux('NOUVEAUX',this)">Nouveaux</button><button onclick="filtrerCasinoJeux('EXCLUSIF',this)">Exclusif</button></div>
+<div class="jeuxGrid">
+<div class="jeuCard" onclick="ouvrirJeuCasino('aviator')"><div class="jeuImg" style="background:linear-gradient(135deg,#000,#333)"><span class="jeuBadge">PROMO</span>✈️</div><div class="jeuInfo"><div><div class="jeuNom">JetX</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('wild')"><div class="jeuImg" style="background:linear-gradient(135deg,#ff9800,#d00)"><span class="jeuBadge jeuBadgeNew">NEW</span>7️⃣</div><div class="jeuInfo"><div><div class="jeuNom">Wild Hot 40</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('buffalo')"><div class="jeuImg" style="background:linear-gradient(135deg,#4a2c00,#ff6a00)"><span class="jeuBadge">PROMO</span>🦬</div><div class="jeuInfo"><div><div class="jeuNom">Buffalo Goes Wild II</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('sweet')"><div class="jeuImg" style="background:linear-gradient(135deg,#ff9ecf,#ff1493)"><span class="jeuBadge">PROMO</span>🍭</div><div class="jeuInfo"><div><div class="jeuNom">Sweet Rush Bonanza</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('wild')"><div class="jeuImg" style="background:linear-gradient(135deg,#000,#1a5a9a)"><span class="jeuBadge">PROMO</span>🐆</div><div class="jeuInfo"><div><div class="jeuNom">Panther Legacy</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('sweet')"><div class="jeuImg" style="background:linear-gradient(135deg,#00a651,#ffcc00)"><span class="jeuBadge">PROMO</span>🍀</div><div class="jeuInfo"><div><div class="jeuNom">Wild Lucky Clover</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('aviator')"><div class="jeuImg" style="background:linear-gradient(135deg,#0a1a3a,#00e676)">🎣</div><div class="jeuInfo"><div><div class="jeuNom">Ice Fishing</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('buffalo')"><div class="jeuImg" style="background:linear-gradient(135deg,#ffcc00,#ff6a00)">🏛️</div><div class="jeuInfo"><div><div class="jeuNom">Gates of Olympus</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('sweet')"><div class="jeuImg" style="background:linear-gradient(135deg,#0a6cff,#00e676)">🎣</div><div class="jeuInfo"><div><div class="jeuNom">Big Bass Splash</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+<div class="jeuCard" onclick="ouvrirJeuCasino('sweet')"><div class="jeuImg" style="background:linear-gradient(135deg,#ff1493,#ffcc00)">🍬</div><div class="jeuInfo"><div><div class="jeuNom">Sweet Bonanza 1000</div><div class="jeuProv">MALIBET</div></div><div class="jeuStar">☆</div></div></div>
+</div>
+<div class="bottomCasino"><div>🎟️<br>Promo</div><div>⭐<br>Favoris</div><div class="on">💙<br>My casino</div><div>📦<br>Fournisseurs</div><div>▦<br>Catégories</div></div>
+</div>
+<div class="modal" id="m-login"><div class="box"><h3>Se connecter</h3><p id="loginErr" style="color:red;font-weight:900"></p><input id="loginTel" placeholder="Ton Telephone"><input id="loginPass" type="password" placeholder="Ton Mot de passe"><button class="y" style="width:100%" onclick="doLogin()">Se connecter</button><p style="font-size:12px">Ton solde et tes paris sont sur le serveur, tu les retrouves sur n'importe quel téléphone.</p><button onclick="closeM()">Fermer</button></div></div>
+<div class="modal" id="m-reg"><div class="box"><h3>Inscription</h3><p id="regErr" style="color:red;font-weight:900"></p><input id="regNom" placeholder="Nom"><input id="regTel" placeholder="Telephone"><input id="regPass" type="password" placeholder="Mot de passe - Retiens-le bien"><input id="regParrain" maxlength="6" placeholder="Code parrain (si tu en as un)"><button class="y" style="width:100%" onclick="doReg()">Creer mon compte</button><p style="font-size:12px">Solde départ = 0. Fais un dépôt pour parier. 🎁 Bonus 200% sur ton 1er dépôt !</p><button onclick="closeM()">Fermer</button></div></div>
+<div class="modal" id="m-depot"><div class="box"><h3>💰 Dépôt</h3><p id="depotErr" style="color:red;font-weight:900"></p><p style="background:#fff3cd;padding:8px;border-radius:6px">🎁 <b>BONUS 200% sur 1er dépôt !</b> Dépôt 5000 = Bonus 10000. Bonus en bas du solde. Gagne un ticket cote 2+ avec Bonus pour le convertir en vrai solde.</p><p>Choisis ton réseau :</p><div style="display:flex;gap:6px"><button type="button" class="opBtn on" id="opWave" onclick="choisirOp('Wave')">🌊 WAVE</button><button type="button" class="opBtn" id="opOrange" onclick="choisirOp('Orange Money')">🟠 ORANGE</button><button type="button" class="opBtn" id="opMoov" onclick="choisirOp('Moov Monnaie')">🔵 MOOV</button></div><input id="dMontant" type="number" placeholder="Mets ton montant - à toi de choisir - ex: 500, 1000, 5000"><input id="dNum" value="98745632" placeholder="Ton numero Wave / Orange / Moov - ex: 98745632"><div id="depotInfo" class="payBox">Tu vas payer avec <b id="opTxt">Wave</b><br>1. Clique sur PAYER<br>2. Paye sur la page Jemenipay qui s'ouvre (N° test : <b>98745632</b>)<br>3. Reviens ici et clique sur VÉRIFIER - Ton solde ne monte PAS tout seul</div><button class="g" style="width:100%;font-size:16px;margin-top:8px" onclick="payerAutomatique()">⚡ PAYER</button><div id="depotStatus" style="display:none;text-align:center;margin-top:8px;background:#fff8e1;padding:10px;border-radius:8px;border:1px solid #ffcc00"><b id="depotStatusTxt">⏳ En attente...</b><p id="depotTimer"></p><p id="depotJemeniId" style="font-size:11px;color:#555"></p><a id="btnLienJemeni" href="#" target="_blank" style="display:none;background:#1a4a8a;color:#fff;padding:10px;border-radius:8px;text-decoration:none;font-weight:900;margin:6px 0">🌐 OUVRIR LA PAGE DE PAIEMENT JEMENI</a><button class="g" style="width:100%;margin-top:8px;background:#ff9800" onclick="verifierPaiement()">🔍 VÉRIFIER LE PAIEMENT</button><p style="font-size:12px;color:#d00">⚠️ VÉRIFIER ne crédite JAMAIS tout seul. Si Jemenipay dit ERREUR, ton solde ne bouge pas.</p></div><p style="font-size:12px">MODE TEST SANDBOX : téléphone test 98745632 - Produit depot-malibet-1796447249</p><button onclick="closeM()">Fermer</button></div></div>
+<div class="modal" id="m-retrait"><div class="box"><h3>Retrait - Min 1000 F</h3><p id="retraitErr" style="color:red;font-weight:900"></p><p>Choisis où recevoir :</p><div style="display:flex;gap:6px"><button type="button" class="opBtn on" id="opRWave" onclick="choisirOpRetrait('Wave')">🌊 WAVE</button><button type="button" class="opBtn" id="opROrange" onclick="choisirOpRetrait('Orange Money')">🟠 ORANGE</button><button type="button" class="opBtn" id="opRMoov" onclick="choisirOpRetrait('Moov Monnaie')">🔵 MOOV</button></div><input id="rMontant" type="number" placeholder="Montant min 1000"><input id="rNum" placeholder="Ton numero pour recevoir"><button class="y" style="width:100%" onclick="retraitAutomatique()">📩 DEMANDER RETRAIT</button><div id="retraitStatus" style="display:none;text-align:center;margin-top:8px"><b>⏳ Demande enregistrée...</b></div><p style="font-size:12px">⚠️ Le retrait n'est PAS automatique. Ta demande est en EN ATTENTE. L'admin vérifie et envoie l'argent. C'est pour ta sécurité.</p><button onclick="closeM()">Fermer</button></div></div>
+<div class="modal" id="m-mesparis"><div class="box"><h3>Mes Paris - <span id="myTelTxt"></span></h3><p>Solde: <b id="mySoldeTxt"></b> | Bonus: <b id="myBonusTxt" style="color:#ff9800"></b></p><p>ID JOUEUR: <b id="myIdJoueurTxt" style="background:#ffcc00;padding:5px 10px"></b></p><p>CODE PARRAIN: <b id="myParrainCode" style="background:#ffcc00;padding:5px 10px"></b></p><h4>Mes transactions</h4><div id="mesTransList"></div><h4>📜 Histoire de mes paris</h4><div class="filtreParis"><button id="btnFiltreTous" class="on" onclick="filtrerMesParis('TOUS')">TOUS</button><button id="btnFiltreGagne" onclick="filtrerMesParis('GAGNE')">✅ GAGNÉS</button><button id="btnFiltrePerdu" onclick="filtrerMesParis('PERDU')">❌ PERDUS</button><button id="btnFiltreAttente" onclick="filtrerMesParis('EN ATTENTE')">⏳ EN ATTENTE</button></div><div id="mesParisResume" style="background:#f0f0f0;padding:8px;border-radius:6px;font-size:13px"></div><div id="mesParisList"></div><h4>🎰 Histoire Casino</h4><div id="mesCasinoList"></div><button onclick="closeM()">Fermer</button></div></div>
+<div class="modal" id="m-casino"><div class="box" style="background:#0a0a1a;color:#fff;max-height:92vh;overflow:auto"><h3>🎰 Casino MALIBET</h3><p>Solde: <b id="soldeCasinoTxt">0</b> F</p><div style="background:#1a1a2e;padding:12px;border-radius:10px;text-align:center;margin-bottom:12px"><h4 style="color:#ffcc00">✈️ MALIBET JET - Comme JetX</h4><div id="jetZone" style="background:#0a1a3a;border-radius:10px;padding:10px;min-height:110px;position:relative;overflow:hidden"><div id="jetAvion" style="font-size:38px;position:absolute;left:10px;bottom:20px">✈️</div><div id="jetMult" style="font-size:32px;font-weight:900;color:#fff">1.00x</div><div id="jetMsg" style="font-size:12px;color:#ffcc00">Placer une mise</div></div><input id="miseJet" type="number" value="100" placeholder="Mise min 100"><button id="btnJet" class="y" style="width:100%;margin-top:6px" onclick="jouerJet()">🚀 DÉCOLLER</button><p id="resultatJet" style="color:#fff"></p></div><div style="background:#1a1a2e;padding:12px;border-radius:10px;text-align:center;margin-bottom:12px"><h4 style="color:#ffcc00">🔥 MALIBET WILD HOT 40</h4><div style="font-size:11px;color:#ffcc00">PLATINUM | DIAMOND | GOLD</div><div id="wildReels" style="font-size:26px;background:#000;padding:10px;border-radius:8px;margin:8px 0;line-height:1.4">BAR 7 🍓 🍌 🔔<br>BAR 7 🍓 🍌 🔔<br>BAR 7 ⭐ 🍌 🔔<br>BAR 7 🍓 🍌 🔔</div><input id="miseWild" type="number" value="100" placeholder="Mise min 100"><div style="display:flex;gap:6px;margin-top:6px"><button class="y" style="flex:1" onclick="jouerWild()">🔄 TOURNER</button><button style="flex:1;background:#ff9800;color:#fff;padding:10px;border-radius:8px;font-weight:900" onclick="jouerWildAuto()">AUTO</button></div><p id="resultatWild" style="color:#fff"></p></div><div style="background:#ff9ecf;padding:12px;border-radius:10px;text-align:center;margin-bottom:12px"><h4 style="color:#fff">🍭 MALIBET SWEET RUSH</h4><div style="font-size:11px;color:#fff">GAGNEZ JUSQU'À 5000X VOTRE MISE</div><div id="sweetGrid" style="font-size:24px;background:#fff;padding:10px;border-radius:8px;margin:8px 0;line-height:1.5">🍬 🍇 🍓 🍌 🍎<br>🍭 🧸 🍑 💎 ❤️<br>🍬 🍇 🍓 🍌 🍎<br>🍭 🧸 🍑 💎 ❤️</div><input id="miseSweet" type="number" value="100" placeholder="Mise min 100"><button style="width:100%;background:#ff1493;color:#fff;padding:12px;border-radius:8px;font-weight:900;margin-top:6px" onclick="jouerSweet()">🍭 SPIN SUCRÉ</button><p id="resultatSweet" style="color:#fff"></p></div><div style="background:#2d0a00;padding:12px;border-radius:10px;text-align:center;margin-bottom:12px"><h4 style="color:#ffcc00">🦬 MALIBET BUFFALO</h4><div style="font-size:11px;color:#fff">MINI 2000 | MINOR 5000 | MAJOR 30000 | GRAND 60000</div><div id="buffaloReels" style="font-size:24px;background:#000;padding:10px;border-radius:8px;margin:8px 0;line-height:1.4">A 🐻 🐺 🐺 🦊<br>Q K 🐺 🐺 🐺<br>🦝 🐻 Q A 🦅<br>🦬 🦬 🦬 🦬 🦬</div><input id="miseBuffalo" type="number" value="100" placeholder="Mise min 100"><button style="width:100%;background:#ff6a00;color:#fff;padding:12px;border-radius:8px;font-weight:900;margin-top:6px" onclick="jouerBuffalo()">🦬 TOURNER BUFFALO</button><p id="resultatBuffalo" style="color:#fff"></p></div><div style="background:#1a1a2e;padding:12px;border-radius:10px;text-align:center;"><h4 style="color:#fff">🎰 Machine à Sous</h4><div id="slots" style="font-size:38px;">🍒 🍋 🍇</div><input id="miseSlot" type="number" value="100" placeholder="Mise min 100"><button class="y" style="width:100%;margin-top:6px" onclick="jouerSlot()">TOURNER</button><p id="resultatSlot" style="color:#fff"></p></div><div style="background:#1a1a2e;padding:12px;border-radius:10px;text-align:center;"><h4 style="color:#fff">🎡 Roulette Rouge / Noir</h4><input id="miseRoulette" type="number" value="100" placeholder="Mise min 100"><div style="display:flex;gap:6px;margin-top:6px"><button style="flex:1;background:red;color:#fff;padding:10px;border-radius:8px;font-weight:900" onclick="jouerRoulette('rouge')">ROUGE</button><button style="flex:1;background:#000;color:#fff;padding:10px;border-radius:8px;font-weight:900" onclick="jouerRoulette('noir')">NOIR</button></div><p id="resultatRoulette" style="color:#fff"></p></div><button onclick="closeM()">Fermer</button></div></div>
+<script>
+let filtreLive="TOUS";
+let matchOuvert=-1;
+let opDepot="Wave"; let opRetrait="Wave";
+let QUESTIONS=[
+{id:"Q1",titre:"1. Résultat du match (1X2)",opts:[["1",2.10],["X",3.10],["2",3.40]]},
+{id:"Q2",titre:"2. Double chance",opts:[["1X",1.25],["12",1.30],["X2",1.55]]},
+{id:"Q3",titre:"3. Les deux équipes marquent",opts:[["OUI",1.85],["NON",1.95]]},
+{id:"Q4",titre:"4. Total de buts (Plus/Moins 2,5)",opts:[["PLUS 2.5",1.90],["MOINS 2.5",1.85]]},
+{id:"Q5",titre:"5. Handicap -1.5 (Equipe 1 gagne par 2 buts ou +)",opts:[["OUI",2.80],["NON",1.40]]},
+{id:"Q6",titre:"6. Score exact",opts:[["1-0",6.00],["2-0",7.50],["2-1",8.00],["1-1",6.50],["0-0",9.00],["0-1",8.50]]},
+{id:"Q7",titre:"7. Résultat à la mi-temps",opts:[["1",2.40],["X",2.10],["2",3.80]]},
+{id:"Q8",titre:"8. Mi-temps / Fin de match",opts:[["1/1",3.20],["X/1",5.00],["1/X",12.00],["2/2",5.50]]},
+{id:"Q9",titre:"9. Mi-temps la plus prolifique",opts:[["1ere MT",2.80],["2eme MT",2.10],["EGALITE",3.40]]},
+{id:"Q10",titre:"10. Première équipe à marquer",opts:[["Equipe 1",1.80],["Equipe 2",2.30],["AUCUN BUT",9.00]]},
+{id:"Q11",titre:"11. But dans les 15 premières minutes",opts:[["OUI",2.60],["NON",1.45]]},
+{id:"Q12",titre:"12. Buteur à tout moment (Vedette Equipe 1)",opts:[["OUI",2.20],["NON",1.60]]},
+{id:"Q13",titre:"13. Premier buteur (Vedette Equipe 1)",opts:[["OUI",4.50],["NON",1.18]]},
+{id:"Q14",titre:"14. Passeur décisif (Vedette Equipe 1)",opts:[["OUI",3.00],["NON",1.35]]},
+{id:"Q15",titre:"15. Tirs cadrés du joueur (2 ou +)",opts:[["OUI",2.40],["NON",1.50]]},
+{id:"Q16",titre:"16. Total de corners (Plus/Moins 9,5)",opts:[["PLUS 9.5",1.85],["MOINS 9.5",1.90]]},
+{id:"Q17",titre:"17. Total cartons jaunes (Plus/Moins 3,5)",opts:[["PLUS 3.5",1.90],["MOINS 3.5",1.85]]},
+{id:"Q18",titre:"18. Penalty accordé",opts:[["OUI",3.20],["NON",1.30]]},
+{id:"Q19",titre:"19. Carton rouge",opts:[["OUI",4.00],["NON",1.22]]},
+{id:"Q20",titre:"20. Pari combiné (Equipe 1 gagne ET Plus 2,5)",opts:[["OUI",3.80],["NON",1.25]]}
+];
+let MATCHS=[
+{equipe1:"Stade Malien",equipe2:"Djoliba AC",date:"SAM - 16:00",league:"Ligue 1 Mali",type:"FOOTBALL",s1:0,s2:0,mi1:0,mi2:0,corners:0,jaunes:0,penalty:0,rouge:0,but15:0,premier:0,buteur:0,passeur:0,tirs:0,min:"",statut:"A VENIR",cote1:2.10,coteX:3.10,cote2:3.40},
+{equipe1:"Real Madrid",equipe2:"Celta Vigo",date:"SAM - 20:00",league:"LALIGA",type:"FOOTBALL",s1:0,s2:0,mi1:0,mi2:0,corners:0,jaunes:0,penalty:0,rouge:0,but15:0,premier:0,buteur:0,passeur:0,tirs:0,min:"",statut:"A VENIR",cote1:2.10,coteX:3.10,cote2:3.40}
+];
+</script>
+<script>
+let users={};
+let usersCharge=false;
+let solde=0,monTel="",monPass="",monNom="",monParrain="",monCodeParrain="",mesParis=[],mesDemandes=[],mesTrans=[],mesCasino=[],myCom=0,coupon=[],typePari="simple";
+let monIdJoueur="";
+let couponOuvert=false;
+let filtreMesParis="TOUS";
+let depotEnCours=null;
+let soldeBonus=0, bonusDejaRecu=false, utiliserBonus=false;
+function majBonusTxt(){ let el=document.getElementById("soldeBonusTxt"); if(el) el.innerText="🎁 Bonus : "+soldeBonus+" F"; let el2=document.getElementById("myBonusTxt"); if(el2) el2.innerText=soldeBonus+" F"; }
+function genererCodeParrain(){let c="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";let r="";for(let i=0;i<6;i++)r+=c[Math.floor(Math.random()*c.length)];return r;}
+function sauvegarder(){if(!monTel)return;let data={nom:monNom,pass:monPass,parrain:monParrain,codeParrain:monCodeParrain,idJoueur:monIdJoueur,solde:solde,soldeBonus:soldeBonus,bonusDejaRecu:bonusDejaRecu,paris:mesParis,demandes:mesDemandes,trans:mesTrans,casino:mesCasino,com:myCom};DB.ref("users/"+monTel).update(data);users[monTel]=data;}
+DB.ref("users").on("value",function(snap){let v=snap.val()||{};users=v;usersCharge=true;if(monTel&&users[monTel]){let u=users[monTel];solde=u.solde||0;soldeBonus=u.soldeBonus||0;bonusDejaRecu=u.bonusDejaRecu||false;mesParis=u.paris||[];mesDemandes=u.demandes||[];mesTrans=u.trans||[];mesCasino=u.casino||[];if(u.idJoueur)monIdJoueur=u.idJoueur;if(u.codeParrain)monCodeParrain=u.codeParrain;if(u.parrain!==undefined)monParrain=u.parrain;document.getElementById("solde").innerText=solde;majBonusTxt();majNomHaut();}});
+function doReg(){var nom=(document.getElementById("regNom")||{}).value||"";var tel=(document.getElementById("regTel")||{}).value||"";var pass=(document.getElementById("regPass")||{}).value||"";var par=(document.getElementById("regParrain")||{}).value||"";nom=nom.trim();tel=tel.trim();par=par.trim();var box=document.querySelector("#m-reg .box");var e=document.getElementById("regErr");if(!e&&box){e=document.createElement("p");e.id="regErr";e.style.color="red";e.style.fontWeight="900";box.insertBefore(e,box.children[1]);}if(e)e.innerText="";if(!nom){if(e)e.innerText="Mets ton nom";return;}if(!tel||!pass){if(e)e.innerText="Mets téléphone et mot de passe";return;}if(e)e.innerText="Vérification...";DB.ref("users/"+tel).once("value",function(snap){if(snap.exists()){if(e)e.innerText="Ce numéro existe déjà, clique Fermer puis Se connecter";return;}monTel=tel;monIdJoueur="MB-"+tel;monNom=nom;monPass=pass;monParrain=par;monCodeParrain=genererCodeParrain();solde=0;soldeBonus=0;bonusDejaRecu=false;majBonusTxt();mesParis=[];mesDemandes=[];mesTrans=[];mesCasino=[];majNomHaut();document.getElementById("solde").innerText="0";majBoutons();closeM();try{sauvegarder();}catch(err){}});}
+function doLogin(){var tel=(document.getElementById("loginTel")||{}).value||"";var pass=(document.getElementById("loginPass")||{}).value||"";tel=tel.trim();var box=document.querySelector("#m-login .box");var e=document.getElementById("loginErr");if(!e&&box){e=document.createElement("p");e.id="loginErr";e.style.color="red";e.style.fontWeight="900";box.insertBefore(e,box.children[1]);}if(e)e.innerText="Vérification...";DB.ref("users/"+tel).once("value",function(snap){var u=snap.val();if(!u||u.pass!==pass){if(e)e.innerText="Téléphone ou mot de passe faux";return;}monTel=tel;monNom=u.nom||"";monPass=u.pass;monParrain=u.parrain||"";monCodeParrain=u.codeParrain||"MB0000";monIdJoueur=u.idJoueur||("MB-"+tel);solde=u.solde||0;soldeBonus=u.soldeBonus||0;bonusDejaRecu=u.bonusDejaRecu||false;majBonusTxt();mesParis=u.paris||[];mesDemandes=u.demandes||[];mesTrans=u.trans||[];mesCasino=u.casino||[];myCom=u.com||0;users[tel]=u;majNomHaut();document.getElementById("solde").innerText=solde;majBoutons();closeM();if(!u.idJoueur||!u.codeParrain){try{sauvegarder();}catch(err){}}});}
+function majBoutons(){let connecte=(monTel!=="");let bLogin=document.getElementById("btnLogin");let bReg=document.getElementById("btnReg");let bDepot=document.getElementById("btnDepot");let bRetrait=document.getElementById("btnRetrait");let bMes=document.getElementById("btnMesParis");let bCasino=document.getElementById("btnCasino");if(bLogin)bLogin.style.display=connecte?"none":"inline-block";if(bReg)bReg.style.display=connecte?"none":"inline-block";if(bDepot)bDepot.style.display=connecte?"inline-block":"none";if(bRetrait)bRetrait.style.display=connecte?"inline-block":"none";if(bMes)bMes.style.display=connecte?"inline-block":"none";if(bCasino)bCasino.style.display=connecte?"inline-block":"none";}
+function majNomHaut(){let nom=monNom||"";document.getElementById("bonjourTel").innerText=nom!==""?nom:"---";document.getElementById("bienvenueTxt").innerText=nom!==""?"Bienvenue":"";let el=document.getElementById("idJoueurTxt");if(el)el.innerText=monIdJoueur?("ID : "+monIdJoueur):"";}
+function filtrerMesParis(f){filtreMesParis=f;let bTous=document.getElementById("btnFiltreTous");let bG=document.getElementById("btnFiltreGagne");let bP=document.getElementById("btnFiltrePerdu");let bA=document.getElementById("btnFiltreAttente");if(bTous)bTous.className="";if(bG)bG.className="";if(bP)bP.className="";if(bA)bA.className="";if(f==="TOUS"&&bTous)bTous.className="on";if(f==="GAGNE"&&bG)bG.className="onG";if(f==="PERDU"&&bP)bP.className="onP";if(f==="EN ATTENTE"&&bA)bA.className="onA";document.getElementById("mesParisList").innerHTML=afficherMesParisGroupes();}
+function statutTicket(lignes){if(lignes.every(function(l){return l.statut==="GAGNE";}))return "GAGNE";if(lignes.some(function(l){return l.statut==="PERDU";}))return "PERDU";return "EN ATTENTE";}
+function afficherMesParisGroupes(){
+if(mesParis.length===0)return "Aucun pari";
+let groupes={};let ordre=[];
+mesParis.forEach(function(p){let id=p.ticketId||("OLD_"+p.equipe1+"_"+p.date+"_"+p.question);if(!groupes[id]){groupes[id]=[];ordre.push(id);}groupes[id].push(p);});
+let nbG=0,nbP=0,nbA=0,totalGagne=0,totalPerdu=0;
+ordre.forEach(function(id){let s=statutTicket(groupes[id]);if(s==="GAGNE"){nbG++;let cote=1;groupes[id].forEach(function(l){cote*=parseFloat(l.cote);});totalGagne+=Math.floor(groupes[id][0].mise*cote);}if(s==="PERDU"){nbP++;totalPerdu+=groupes[id][0].mise;}if(s==="EN ATTENTE")nbA++;});
+let resumeEl=document.getElementById("mesParisResume");
+if(resumeEl)resumeEl.innerHTML="📊 <b>TOUS:</b> "+ordre.length+" tickets | <b style='color:#00a651'>✅ GAGNÉS:</b> "+nbG+" ("+totalGagne+" F gagnés) | <b style='color:#d00'>❌ PERDUS:</b> "+nbP+" ("+totalPerdu+" F perdus) | <b style='color:#ff9800'>⏳ EN ATTENTE:</b> "+nbA;
+let html="";
+ordre.forEach(function(id){
+let lignes=groupes[id];let premier=lignes[0];
+let type=premier.typePari||(lignes.length>1?"combine":"simple");
+let coteTot=1;lignes.forEach(function(l){coteTot*=parseFloat(l.cote);});
+let statut=statutTicket(lignes);
+if(filtreMesParis!=="TOUS"&&statut!==filtreMesParis)return;
+let couleur=statut==="GAGNE"?"#00a651":(statut==="PERDU"?"#d00":"#ff9800");
+let emoji=statut==="GAGNE"?"✅":(statut==="PERDU"?"❌":"⏳");
+let gainTxt="";
+if(statut==="GAGNE")gainTxt=" | <b style='color:#00a651'>+ "+Math.floor(premier.mise*coteTot)+" F</b>";
+if(statut==="PERDU")gainTxt=" | <b style='color:#d00'>- "+premier.mise+" F</b>";
+let srcTxt = premier.sourceBonus ? " 🎁 BONUS" : " 💰 REEL";
+if(type==="combine"){
+html+='<div class="ticketCombine" style="border-color:'+couleur+'"><b>'+emoji+' TICKET COMBINÉ'+srcTxt+' - '+lignes.length+' matchs - <span style="color:'+couleur+'">'+statut+'</span></b><br><small>ID Ticket: '+id+' | ID Pari: '+id+' | '+(premier.date||"")+' | Cote totale: '+coteTot.toFixed(2)+' | Mise: '+premier.mise+' F'+gainTxt+'</small>';
+lignes.forEach(function(l,idx){html+='<div class="ligneMatch"><b>Ligne '+(idx+1)+' - Match '+(idx+1)+'</b><br><b>'+l.equipe1+' vs '+l.equipe2+'</b><br>'+l.question+' : <b>'+l.choix+'</b> @ '+l.cote+' - '+l.statut+'</div>';});
+html+='<div class="finTicket">===== FIN DU TICKET COMBINÉ =====</div><div style="text-align:center;font-size:12px">Un autre ticket commence en dessous ↓</div></div>';
+}else{
+html+='<div class="ticketSimple" style="border-color:'+couleur+'"><b>'+emoji+' TICKET SIMPLE'+srcTxt+' - 1 match - <span style="color:'+couleur+'">'+statut+'</span></b><br><small>ID Ticket: '+id+' | ID Pari: '+id+' | '+(premier.date||"")+' | Cote: '+premier.cote+' | Mise: '+premier.mise+' F'+gainTxt+'</small><div class="ligneMatch"><b>Ligne 1 - Match 1</b><br><b>'+premier.equipe1+' vs '+premier.equipe2+'</b><br>'+premier.question+' : <b>'+premier.choix+'</b> @ '+premier.cote+'</div><div class="finTicket">--- FIN DU TICKET SIMPLE ---</div><div style="text-align:center;font-size:12px">Un autre ticket commence en dessous ↓</div></div>';
+}
+});
+if(html===""){if(filtreMesParis==="GAGNE")return "Aucun ticket GAGNÉ pour le moment.";if(filtreMesParis==="PERDU")return "Aucun ticket PERDU.";if(filtreMesParis==="EN ATTENTE")return "Aucun ticket EN ATTENTE.";return "Aucun pari";}
+return html;}
+function openM(id){document.querySelectorAll(".modal").forEach(function(m){m.classList.remove("open")});["regErr","loginErr","depotErr","retraitErr"].forEach(function(x){let el=document.getElementById(x);if(el)el.innerText="";});let el=document.getElementById("m-"+id);if(el)el.classList.add("open");if(id=="casino"){let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;let t=document.getElementById("soldeCasinoTop");if(t)t.innerText=solde;}if(id=="mesparis"){if(!monTel){document.getElementById("myTelTxt").innerText="Non connecte";document.getElementById("mySoldeTxt").innerText=0;document.getElementById("myIdJoueurTxt").innerText="---";document.getElementById("myParrainCode").innerText="---";document.getElementById("mesParisList").innerHTML="Connecte-toi d'abord";document.getElementById("mesTransList").innerHTML="";}else{filtreMesParis="TOUS";let bTous=document.getElementById("btnFiltreTous");let bG=document.getElementById("btnFiltreGagne");let bP=document.getElementById("btnFiltrePerdu");let bA=document.getElementById("btnFiltreAttente");if(bTous)bTous.className="on";if(bG)bG.className="";if(bP)bP.className="";if(bA)bA.className="";document.getElementById("myTelTxt").innerText=monNom||monTel;document.getElementById("mySoldeTxt").innerText=solde;document.getElementById("myBonusTxt").innerText=soldeBonus+" F";document.getElementById("myIdJoueurTxt").innerText=monIdJoueur||"---";document.getElementById("myParrainCode").innerText=monCodeParrain||"---";document.getElementById("mesTransList").innerHTML=mesTrans.map(function(t){return t.type+" "+t.montant+" F - "+t.operateur+" - "+t.statut+"<br><small>ID Dépôt / ID: "+(t.ref||"-")+" | ID Pari: "+(t.ref||"-")+" | Jemeni ID: "+(t.jemeni_id||"-")+"</small><br>"}).join("")||"Aucune transaction";document.getElementById("mesParisList").innerHTML=afficherMesParisGroupes();afficherCasinoHistoire();}}}
+function closeM(){document.querySelectorAll(".modal").forEach(function(m){m.classList.remove("open")});}
+function toggleC(){couponOuvert=!couponOuvert;let b=document.getElementById("c-body");let fleche=document.getElementById("couponFleche");if(couponOuvert){b.style.display="block";fleche.innerText="▼ Fermer";majCoupon();}else{b.style.display="none";fleche.innerText="▲ Ouvrir";}}
+function ouvrirMatch(i){matchOuvert=i;window.scrollTo(0,0);afficher();}
+function retourListe(){matchOuvert=-1;window.scrollTo(0,0);afficher();}
+function choisirOp(op){opDepot=op;document.getElementById("opWave").classList.remove("on");document.getElementById("opOrange").classList.remove("on");document.getElementById("opMoov").classList.remove("on");if(op==="Wave")document.getElementById("opWave").classList.add("on");if(op==="Orange Money")document.getElementById("opOrange").classList.add("on");if(op==="Moov Monnaie")document.getElementById("opMoov").classList.add("on");document.getElementById("opTxt").innerText=op;}
+function choisirOpRetrait(op){opRetrait=op;document.getElementById("opRWave").classList.remove("on");document.getElementById("opROrange").classList.remove("on");document.getElementById("opRMoov").classList.remove("on");if(op==="Wave")document.getElementById("opRWave").classList.add("on");if(op==="Orange Money")document.getElementById("opROrange").classList.add("on");if(op==="Moov Monnaie")document.getElementById("opRMoov").classList.add("on");}
+function ouvrirCasinoLobby(btn){document.querySelectorAll('.catRow button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');document.getElementById('filtRow').style.display='none';document.getElementById('list').style.display='none';document.getElementById('couponBar').style.display='none';document.getElementById('c-body').style.display='none';document.getElementById('casinoLobby').style.display='block';let t=document.getElementById('soldeCasinoTop');if(t)t.innerText=solde;}
+function fermerCasinoLobby(){document.getElementById('casinoLobby').style.display='none';document.getElementById('filtRow').style.display='flex';document.getElementById('list').style.display='block';document.getElementById('couponBar').style.display='flex';}
+function filtrerCasinoJeux(f,btn){document.querySelectorAll('.filtreCasino button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');}
+function ouvrirJeuCasino(jeu){document.getElementById('casinoLobby').style.display='none';openM('casino');}
+</script>
+<script>
+let filtreCat="TOUS";
+function filtrerCat(c,btn){filtreCat=c;matchOuvert=-1;document.querySelectorAll('.catRow button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');afficher();}
+function filtrerLive(f,btn){filtreLive=f;matchOuvert=-1;document.querySelectorAll('.filtRow button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');afficher();}
+function estSel(idx,qid,label){return coupon.find(c=>c.idx===idx&&c.qid===qid&&c.choix===label)?"sel":"";}
+function choisirSource(s){
+  utiliserBonus = (s==="bonus");
+  var b1=document.getElementById("btnSoldeReel"); var b2=document.getElementById("btnSoldeBonus");
+  if(b1) b1.style.background = utiliserBonus ? "#eee" : "#ffcc00";
+  if(b2) b2.style.background = utiliserBonus ? "#ffcc00" : "#eee";
+  var info=document.getElementById("infoBonus");
+  if(info) info.innerText = utiliserBonus ? "🎁 Tu paries avec BONUS : "+soldeBonus+" F. Il faut cote totale 2.00 ou + pour convertir en vrai solde." : "";
+}
+function afficher(){
+let list=document.getElementById("list");
+if(matchOuvert>=0){afficherDetail();return;}
+let html="";
+MATCHS.forEach(function(m,i){
+if(m.dateObj && new Date().getTime() >= m.dateObj) return;
+if(filtreCat==="FOOTBALL" && m.type && m.type!=="FOOTBALL") return;
+if(filtreCat==="BASKET" && m.type!=="BASKET") return;
+if(filtreCat==="TENNIS" && m.type!=="TENNIS") return;
+if(filtreCat==="AMERICAIN" && m.type!=="AMERICAIN") return;
+if(filtreLive==="LIVE"&&m.statut!=="EN DIRECT")return;
+if(filtreLive==="AVENIR"&&m.statut!=="A VENIR")return;
+if(filtreLive==="TERMINE"&&m.statut!=="TERMINE")return;
+let score=m.statut==="EN DIRECT"?" 🔴 "+m.s1+" - "+m.s2+" ("+m.min+")":(m.statut==="TERMINE"?" ✅ "+m.s1+" - "+m.s2:"");
+let c1=m.cote1||2.10, cX=m.coteX||3.10, c2=m.cote2||3.40;
+let is2 = (m.type==="BASKET" || m.type==="TENNIS" || m.type==="AMERICAIN");
+let boutonsOdds="";
+if(is2){
+  boutonsOdds='<button class="odd odd2 '+estSel(i,'Q1','1')+'" onclick="event.stopPropagation();choisir('+i+',\'Q1\',\'1. Vainqueur\',\'1\','+c1+')">V1<br>'+c1+'</button>';
+  boutonsOdds+='<button class="odd odd2 '+estSel(i,'Q1','2')+'" onclick="event.stopPropagation();choisir('+i+',\'Q1\',\'1. Vainqueur\',\'2\','+c2+')">V2<br>'+c2+'</button>';
+} else {
+  boutonsOdds='<button class="odd '+estSel(i,'Q1','1')+'" onclick="event.stopPropagation();choisir('+i+',\'Q1\',\'1. Résultat du match (1X2)\',\'1\','+c1+')">V1<br>'+c1+'</button>';
+  boutonsOdds+='<button class="odd '+estSel(i,'Q1','X')+'" onclick="event.stopPropagation();choisir('+i+',\'Q1\',\'1. Résultat du match (1X2)\',\'X\','+cX+')">X<br>'+cX+'</button>';
+  boutonsOdds+='<button class="odd '+estSel(i,'Q1','2')+'" onclick="event.stopPropagation();choisir('+i+',\'Q1\',\'1. Résultat du match (1X2)\',\'2\','+c2+')">V2<br>'+c2+'</button>';
+}
+html+='<div class="match" onclick="ouvrirMatch('+i+')"><div class="mh">'+m.league+' - '+m.date+score+'</div><div style="font-size:18px;font-weight:900;margin-top:6px;text-align:center">'+m.equipe1+' VS '+m.equipe2+'</div><div style="text-align:center;font-size:12px;color:#ffcc00;margin-top:4px">Clique sur le match pour entrer → Voir les questions</div>';
+html+='<div class="q">'+(is2?"Vainqueur":"1X2")+'</div>'+boutonsOdds;
+html+='</div>';});
+list.innerHTML=html||"<p style='padding:15px'>Aucun match</p>";}
+function afficherDetail(){
+let m=MATCHS[matchOuvert];let i=matchOuvert;
+let score=m.statut==="EN DIRECT"?" 🔴 "+m.s1+" - "+m.s2+" ("+m.min+")":(m.statut==="TERMINE"?" ✅ "+m.s1+" - "+m.s2:"");
+let deja=coupon.find(c=>c.idx===i);
+let info=deja?"<div style='background:#ffcc00;color:#000;padding:8px;border-radius:6px;font-size:13px'>✅ Ton choix pour ce match : "+deja.question+" - "+deja.choix+" @ "+deja.cote+"<br>1 match = 1 seul choix dans ce coupon.</div>":"<div style='font-size:12px;color:#ffcc00'>1 match = 1 seul choix dans ce coupon. Choisis une seule question.</div>";
+let html='<div class="detailHead"><button class="btnBack" onclick="retourListe()">← Retour</button><div style="clear:both"></div><div style="font-weight:900">'+m.league+'</div><div style="margin:12px 0"><span class="teamName">'+m.equipe1+'</span><div class="vs">VS</div><span class="teamName">'+m.equipe2+'</span></div><div>'+m.date+' '+score+'</div></div>'+info+'<div class="match" style="cursor:default">';
+if(m.type==="BASKET"){
+  html+='<div class="sec">🏀 BASKET - Choisis une question</div>';
+  let QB=[
+    {id:"Q1",titre:"1. Vainqueur du match",opts:[["1",m.cote1||1.85],["2",m.cote2||1.95]]},
+    {id:"Q2",titre:"2. Total de points (Plus / Moins 165,5)",opts:[["PLUS 165.5",1.90],["MOINS 165.5",1.85]]},
+    {id:"Q3",titre:"3. Handicap -5,5 (Equipe 1 gagne par 6 points ou +)",opts:[["OUI",1.90],["NON",1.85]]},
+    {id:"Q4",titre:"4. Equipe 1 marque Plus de 85,5 points",opts:[["OUI",1.90],["NON",1.85]]},
+    {id:"Q5",titre:"5. Equipe 2 marque Plus de 85,5 points",opts:[["OUI",1.90],["NON",1.85]]},
+    {id:"Q6",titre:"6. Ecart de victoire (1-5 points / 6-10 / 11+)",opts:[["1-5 PTS",3.00],["6-10 PTS",3.20],["11+ PTS",2.80]]}
+  ];
+  QB.forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){html+='<button class="odd odd2 '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+} else if(m.type==="AMERICAIN"){
+  html+='<div class="sec">🏈⚾ SPORT AMERICAIN - Choisis une question</div>';
+  let QA=[
+    {id:"Q1",titre:"1. Vainqueur du match",opts:[["1",m.cote1||1.85],["2",m.cote2||1.95]]},
+    {id:"Q2",titre:"2. Total de points (Plus / Moins)",opts:[["PLUS",1.90],["MOINS",1.85]]},
+    {id:"Q3",titre:"3. Handicap -5,5",opts:[["OUI",1.90],["NON",1.85]]}
+  ];
+  QA.forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){html+='<button class="odd odd2 '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+} else if(m.type==="TENNIS"){
+  html+='<div class="sec">🎾 TENNIS - Choisis une question</div>';
+  let QT=[
+    {id:"Q1",titre:"1. Vainqueur du match",opts:[["1",m.cote1||1.85],["2",m.cote2||1.95]]},
+    {id:"Q2",titre:"2. Nombre de sets (2 sets / 3 sets)",opts:[["2 SETS",1.60],["3 SETS",2.20]]},
+    {id:"Q3",titre:"3. Total de jeux (Plus / Moins 22,5)",opts:[["PLUS 22.5",1.90],["MOINS 22.5",1.85]]},
+    {id:"Q4",titre:"4. Premier set - Vainqueur",opts:[["1",1.85],["2",1.95]]},
+    {id:"Q5",titre:"5. Il y aura un tie-break ?",opts:[["OUI",2.40],["NON",1.50]]}
+  ];
+  QT.forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){html+='<button class="odd odd2 '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+} else {
+  html+='<div class="sec">1. Résultat et général</div>';
+  QUESTIONS.slice(0,6).forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){let cls=o[0].length>4?"odd odd2":"odd";html+='<button class="'+cls+' '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+  html+='<div class="sec">2. Mi-temps et déroulement</div>';
+  QUESTIONS.slice(6,11).forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){let cls=o[0].length>4?"odd odd2":"odd";html+='<button class="'+cls+' '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+  html+='<div class="sec">3. Performances individuelles</div>';
+  QUESTIONS.slice(11,15).forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){html+='<button class="odd odd2 '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+  html+='<div class="sec">4. Statistiques et faits de jeu</div>';
+  QUESTIONS.slice(15,20).forEach(function(q){html+='<div class="q">'+q.titre+'</div>';q.opts.forEach(function(o){html+='<button class="odd odd2 '+estSel(i,q.id,o[0])+'" onclick="choisir('+i+',\''+q.id+'\',\''+q.titre.replace(/\'/g,"")+'\',\''+o[0]+'\','+o[1]+')">'+o[0]+'<br>'+o[1]+'</button>';});});
+}
+html+='<div style="text-align:center;margin-top:12px"><button class="y" onclick="retourListe()">← Retour à la liste</button></div></div>';
+document.getElementById("list").innerHTML=html;}
+function choisir(idx,qid,question,label,cote){
+let ex=coupon.findIndex(c=>c.idx===idx&&c.qid===qid&&c.choix===label);
+if(ex>=0){coupon.splice(ex,1);majCoupon();afficher();return;}
+let deja=coupon.findIndex(c=>c.idx===idx);
+if(deja>=0){coupon.splice(deja,1);}
+coupon.push({idx:idx,qid:qid,equipe1:MATCHS[idx].equipe1,equipe2:MATCHS[idx].equipe2,question:question,choix:label,cote:cote});
+majCoupon();afficher();
+}
+function majCoupon(){
+document.getElementById("cCount").innerText=coupon.length;
+let tot=1;coupon.forEach(c=>tot*=parseFloat(c.cote));if(coupon.length===0)tot=1;
+document.getElementById("coteTot").innerText=tot.toFixed(2);
+let mise=parseFloat(document.getElementById("mise").value||0);
+document.getElementById("gain").innerText=Math.floor(mise*tot);
+let expl="";
+if(typePari==="simple"){expl="<b>🎫 PARI SIMPLE</b> - 1 ticket = 1 seul match.<br><b>RÈGLE SIMPLE :</b> Tu ne peux parier qu'UNE SEULE FOIS en Simple sur un match.<br>Tu as choisi "+coupon.length+" match(s).";}
+else{expl="<b>🎫 PARI COMBINÉ</b> - 1 seul ticket avec "+coupon.length+" matchs.<br><b>RÈGLE COMBINÉ :</b> Tu peux parier TOUJOURS, autant de fois que tu veux, même sur le même match.";}
+if(utiliserBonus) expl+="<br><b style='color:#ff9800'>🎁 BONUS : il faut cote totale 2.00 ou + . Cote actuelle : "+tot.toFixed(2)+"</b>";
+document.getElementById("couponExplication").innerHTML=expl;
+let html="";
+coupon.forEach(function(c,i){
+html+="<tr><td><b>Ligne "+(i+1)+"</b></td><td>"+c.equipe1+" vs "+c.equipe2+"</td><td>"+c.question+" "+c.choix+"</td><td>"+c.cote+"</td><td><button onclick='retirerCoupon("+i+")' style='background:#d00;color:#fff;border:0;padding:6px 12px;border-radius:5px'>X</button></td></tr>";
+html+="<tr><td colspan='5' style='background:#eee;font-size:11px'>--- Fin de la ligne "+(i+1)+" - Un autre match commence en dessous ↓ ---</td></tr>";
+});
+if(coupon.length>0){
+if(typePari==="combine"){html+="<tr><td colspan='5' style='background:#000;color:#ffcc00;font-weight:900'>===== FIN DU TICKET COMBINÉ =====</td></tr>";}
+else{html+="<tr><td colspan='5' style='background:#00a651;color:#fff;font-weight:900'>--- CHAQUE LIGNE = 1 TICKET SIMPLE SÉPARÉ ---</td></tr>";}
+}
+document.getElementById("cItems").innerHTML=html||"<tr><td colspan='5'>Clique sur une cote.</td></tr>";}
+function retirerCoupon(i){coupon.splice(i,1);majCoupon();afficher();}
+function viderCoupon(){coupon=[];majCoupon();afficher();}
+function setType(t){typePari=t;document.getElementById("typeTxt").innerText=t==="simple"?"Simple":"Combine";majCoupon();}
+document.getElementById("mise").addEventListener("input",majCoupon);
+  <script>
+var depotTimerVerif=null;
+function payerAutomatique(){
+  var e=document.getElementById("depotErr"); if(e)e.innerText="";
+  if(!monTel){if(e)e.innerText="Connecte-toi d'abord";return;}
+  var m=parseFloat(document.getElementById("dMontant").value||0);
+  var num=document.getElementById("dNum").value.trim();
+  if(!m||m<100){if(e)e.innerText="Mets ton montant - min 100 F";return;}
+  if(!num||num.length<8){if(e)e.innerText="Mets ton numero "+opDepot;return;}
+  var ref="DEP-"+monTel+"-"+Date.now().toString().slice(-6);
+  depotEnCours={montant:m,operateur:opDepot,num:num,ref:ref,idDepot:ref,idJoueur:monIdJoueur};
+  document.getElementById("depotStatus").style.display="block";
+  var b=document.getElementById("btnLienJemeni"); if(b)b.style.display="none";
+  document.getElementById("depotStatusTxt").innerText="⏳ Envoi de la demande "+opDepot+"... Reste sur MALIBET.";
+  document.getElementById("depotTimer").innerText="Montant: "+m+" F | "+opDepot+" "+num+" | ID Dépôt: "+ref;
+  document.getElementById("depotJemeniId").innerText="";
+  fetch("/api/depot",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({userId:monTel,montant:m,operateur:opDepot,telephone:num,ref:ref})
+  }).then(function(r){return r.json();}).then(function(d){
+    if(d && d.ref) depotEnCours.ref=d.ref;
+    if(d && (d.ok||d.statut||d.ref)){
+      document.getElementById("depotStatusTxt").innerText="📲 Confirme le paiement de "+m+" F sur ton téléphone "+opDepot+" avec ton code PIN. Reste sur MALIBET, ton solde va monter tout seul.";
+      demarrerVerificationAuto();
+    }else{
+      document.getElementById("depotStatusTxt").innerText="❌ "+((d&&d.error)||"Le serveur a refusé la demande. Réessaie.");
+    }
+  }).catch(function(){
+    document.getElementById("depotStatusTxt").innerText="❌ Erreur réseau. Vérifie ta connexion et réessaie.";
+  });
+}
+function demarrerVerificationAuto(){
+  if(depotTimerVerif) clearInterval(depotTimerVerif);
+  var essais=0;
+  depotTimerVerif=setInterval(function(){
+    essais++;
+    if(essais>36){clearInterval(depotTimerVerif);depotTimerVerif=null;
+      document.getElementById("depotStatusTxt").innerText="⏳ Toujours en attente. Si tu as confirmé sur ton téléphone, clique VÉRIFIER LE PAIEMENT.";
+      return;}
+    verifierPaiement(true);
+  },5000);
+}
+function verifierPaiement(auto){
+  if(!depotEnCours){if(!auto)document.getElementById("depotStatusTxt").innerText="⏳ Clique d'abord PAYER.";return;}
+  fetch("/api/depot/statut?ref="+encodeURIComponent(depotEnCours.ref))
+  .then(function(r){return r.json();}).then(function(d){
+    var statut=((d&&d.statut)||"").toUpperCase();
+    if(statut==="PAYE"||statut==="SUCCESS"||statut==="COMPLETED"||(d&&d.paye===true)){
+      if(depotTimerVerif){clearInterval(depotTimerVerif);depotTimerVerif=null;}
+      document.getElementById("depotStatusTxt").innerText="✅ Paiement confirmé ! "+depotEnCours.montant+" F ajoutés à ton solde.";
+      document.getElementById("depotTimer").innerText="ID Dépôt: "+depotEnCours.ref+" | Statut: PAYÉ";
+      depotEnCours=null;
+    }else if(statut==="ECHEC"||statut==="FAILED"||statut==="REFUSE"){
+      if(depotTimerVerif){clearInterval(depotTimerVerif);depotTimerVerif=null;}
+      document.getElementById("depotStatusTxt").innerText="❌ Paiement refusé ou annulé. Ton solde n'a pas bougé.";
+    }else if(!auto){
+      document.getElementById("depotStatusTxt").innerText="⏳ Pas encore confirmé. Confirme sur ton téléphone "+depotEnCours.operateur+", puis réessaie.";
+    }
+  }).catch(function(){ if(!auto)document.getElementById("depotStatusTxt").innerText="❌ Erreur réseau pendant la vérification."; });
+}
+function confirmerPaiement(){verifierPaiement(false);}
+function retraitAutomatique(){
+  var e=document.getElementById("retraitErr"); if(e)e.innerText="";
+  if(!monTel){if(e)e.innerText="Connecte-toi d'abord";return;}
+  var m=parseFloat(document.getElementById("rMontant").value||0);
+  var num=document.getElementById("rNum").value.trim();
+  if(m<1000){if(e)e.innerText="Retrait min 1000";return;}
+  if(m>solde){if(e)e.innerText="Solde insuffisant";return;}
+  if(!num||num.length<8){if(e)e.innerText="Mets ton numero pour recevoir";return;}
+  var ref="RET-"+monTel+"-"+Date.now().toString().slice(-6);
+  solde-=m;
+  mesTrans.push({type:"RETRAIT",montant:m,operateur:opRetrait,num:num,ref:ref,idDepot:ref,idJoueur:monIdJoueur,statut:"EN ATTENTE - ADMIN ENVOIE",date:new Date().toLocaleString()});
+  mesDemandes.push({type:"RETRAIT",montant:m,operateur:opRetrait,num:num,ref:ref,statut:"EN ATTENTE",date:new Date().toLocaleString()});
+  sauvegarder();
+  document.getElementById("solde").innerText=solde;
+  closeM();
+}
+function updateNumDepot(){}
+</script>
+  <script>
+function placerPari(){let e=document.getElementById("couponExplication");if(!monTel){e.innerHTML="<b style='color:red'>Connecte-toi d'abord !</b>";return;}if(coupon.length===0){e.innerHTML="<b style='color:red'>Choisis une cote d'abord !</b>";return;}let mise=parseFloat(document.getElementById("mise").value||0);if(mise<100){e.innerHTML="<b style='color:red'>Mise min 100 !</b>";return;}let coteTotale=1;coupon.forEach(c=>coteTotale*=parseFloat(c.cote));if(utiliserBonus){if(coteTotale<2){e.innerHTML="<b style='color:red'>Avec le BONUS, il faut cote totale 2.00 ou +. Ta cote : "+coteTotale.toFixed(2)+"</b>";return;}if(mise>soldeBonus){e.innerHTML="<b style='color:red'>Bonus insuffisant. Bonus : "+soldeBonus+" F</b>";return;}}if(typePari==="combine"&&coupon.length<2){e.innerHTML="<b style='color:red'>Pour un Combiné, choisis au moins 2 matchs.</b>";return;}if(typePari==="simple"&&coupon.length>1){if(utiliserBonus){if(mise*coupon.length>soldeBonus){e.innerHTML="<b style='color:red'>Bonus insuffisant. Total = "+(mise*coupon.length)+" F.</b>";return;}}else{if(mise*coupon.length>solde){e.innerHTML="<b style='color:red'>Solde insuffisant. Total = "+(mise*coupon.length)+" F.</b>";return;}}}else{if(utiliserBonus){if(mise>soldeBonus){e.innerHTML="<b style='color:red'>Bonus insuffisant. Bonus: "+soldeBonus+"</b>";return;}}else{if(mise>solde){e.innerHTML="<b style='color:red'>Solde insuffisant. Solde: "+solde+"</b>";return;}}}if(typePari==="simple"){for(let c of coupon){let dejaSimple=mesParis.find(function(p){return p.statut==="EN ATTENTE"&&p.equipe1===c.equipe1&&p.equipe2===c.equipe2&&(p.typePari==="simple"||!p.typePari);});if(dejaSimple){e.innerHTML="<b style='color:red'>BLOQUÉ : Tu as déjà un ticket SIMPLE sur "+c.equipe1+" vs "+c.equipe2+". Mets COMBINÉ.</b>";return;}}}let vus={};for(let c of coupon){let k=c.equipe1+"_"+c.equipe2;if(vus[k]){e.innerHTML="<b style='color:red'>Une seule question par match dans ce coupon.</b>";return;}vus[k]=true;}let ticketId="T"+Date.now();let idPari=ticketId;function enleverMise(m){ if(utiliserBonus){ soldeBonus-=m; majBonusTxt(); } else { solde-=m; } }if(typePari==="combine"){enleverMise(mise);coupon.forEach(c=>{mesParis.push({ticketId:ticketId,idPari:idPari,typePari:"combine",sourceBonus:utiliserBonus,equipe1:c.equipe1,equipe2:c.equipe2,qid:c.qid,question:c.question,choix:c.choix,cote:c.cote,mise:mise,statut:"EN ATTENTE",date:new Date().toLocaleString()});});}else{coupon.forEach((c,idx)=>{let tid="T"+Date.now()+"_"+idx;let idPari2=tid;enleverMise(mise);mesParis.push({ticketId:tid,idPari:idPari2,typePari:"simple",sourceBonus:utiliserBonus,equipe1:c.equipe1,equipe2:c.equipe2,qid:c.qid,question:c.question,choix:c.choix,cote:c.cote,mise:mise,statut:"EN ATTENTE",date:new Date().toLocaleString()});});}sauvegarder();document.getElementById("solde").innerText=solde;coupon=[];majCoupon();afficher();if(couponOuvert){toggleC();}closeM();}
+function demandeDepot(){payerAutomatique();}
+function demandeRetrait(){retraitAutomatique();}
+function res(m){if(m.s1>m.s2)return "1";if(m.s1<m.s2)return "2";return "X";}
+function resMT(m){if(m.mi1>m.mi2)return "1";if(m.mi1<m.mi2)return "2";return "X";}
+function checkGagne(p,m){let c=p.choix;if(p.qid==="Q1")return c===res(m);if(p.qid==="Q2"){if(c==="1X")return res(m)!=="2";if(c==="12")return res(m)!=="X";if(c==="X2")return res(m)!=="1";return false;}if(p.qid==="Q3"){let b=(m.s1>0&&m.s2>0);return (c==="OUI"&&b)||(c==="NON"&&!b);}if(p.qid==="Q4"){let t=m.s1+m.s2;return (c==="PLUS 2.5"&&t>2.5)||(c==="MOINS 2.5"&&t<2.5);}if(p.qid==="Q5"){let gagnePar2=(m.s1-m.s2>=2);return (c==="OUI"&&gagnePar2)||(c==="NON"&&!gagnePar2);}if(p.qid==="Q6")return c===(m.s1+"-"+m.s2);if(p.qid==="Q7")return c===resMT(m);if(p.qid==="Q8"){let mt=resMT(m),fin=res(m);return c===(mt+"/"+fin);}if(p.qid==="Q9"){let b1=m.mi1+m.mi2,b2=(m.s1-m.mi1)+(m.s2-m.mi2);let r=b1>b2?"1ere MT":(b2>b1?"2eme MT":"EGALITE");return c===r;}if(p.qid==="Q10"){if(c==="Equipe 1")return m.premier===1;if(c==="Equipe 2")return m.premier===2;if(c==="AUCUN BUT")return m.premier===0;return false;}if(p.qid==="Q11")return (c==="OUI"&&m.but15===1)||(c==="NON"&&m.but15===0);if(p.qid==="Q12")return (c==="OUI"&&m.buteur===1)||(c==="NON"&&m.buteur===0);if(p.qid==="Q13")return (c==="OUI"&&m.premier===1&&m.buteur===1)||(c==="NON"&&!(m.premier===1&&m.buteur===1));if(p.qid==="Q14")return (c==="OUI"&&m.passeur===1)||(c==="NON"&&m.passeur===0);if(p.qid==="Q15")return (c==="OUI"&&m.tirs===1)||(c==="NON"&&m.tirs===0);if(p.qid==="Q16")return (c==="PLUS 9.5"&&m.corners>9.5)||(c==="MOINS 9.5"&&m.corners<9.5);if(p.qid==="Q17")return (c==="PLUS 3.5"&&m.jaunes>3.5)||(c==="MOINS 3.5"&&m.jaunes<3.5);if(p.qid==="Q18")return (c==="OUI"&&m.penalty===1)||(c==="NON"&&m.penalty===0);if(p.qid==="Q19")return (c==="OUI"&&m.rouge===1)||(c==="NON"&&m.rouge===0);if(p.qid==="Q20"){let gagne1=res(m)==="1";let plus=(m.s1+m.s2)>2.5;let comb=gagne1&&plus;return (c==="OUI"&&comb)||(c==="NON"&&!comb);}return false;}
+function verifierParisAuto(){if(!usersCharge) return;Object.keys(users).forEach(function(tel){let u=users[tel];if(!u||!u.paris)return;let aChange=false;let groupes={};u.paris.forEach(function(p){let id=p.ticketId||("OLD_"+p.equipe1);if(!groupes[id])groupes[id]=[];groupes[id].push(p);});Object.keys(groupes).forEach(function(tid){let lignes=groupes[tid];let tousTermines=lignes.every(function(p){let m=MATCHS.find(function(x){return x.equipe1===p.equipe1&&x.equipe2===p.equipe2;});return m&&m.statut==="TERMINE";});if(!tousTermines)return;if(lignes[0].statut!=="EN ATTENTE")return;if(lignes[0].typePari==="combine"){let toutGagne=lignes.every(function(p){let m=MATCHS.find(function(x){return x.equipe1===p.equipe1&&x.equipe2===p.equipe2;});return checkGagne(p,m);});let coteTot=1;lignes.forEach(function(l){coteTot*=parseFloat(l.cote);});if(toutGagne){lignes.forEach(function(l){l.statut="GAGNE";});u.solde=(u.solde||0)+Math.floor(lignes[0].mise*coteTot);}else{lignes.forEach(function(l){l.statut="PERDU";});}aChange=true;}else{lignes.forEach(function(p){if(p.statut!=="EN ATTENTE")return;let m=MATCHS.find(function(x){return x.equipe1===p.equipe1&&x.equipe2===p.equipe2;});if(!m||m.statut!=="TERMINE")return;let gagne=checkGagne(p,m);if(gagne){p.statut="GAGNE";u.solde=(u.solde||0)+Math.floor(p.mise*parseFloat(p.cote));}else{p.statut="PERDU";}aChange=true;});}});if(aChange){DB.ref("users/"+tel).update({paris:u.paris,solde:u.solde});}});}
+verifierParisAuto();setInterval(verifierParisAuto,10000);
+setInterval(function(){
+  var avant = MATCHS.length;
+  for(var i=MATCHS.length-1; i>=0; i--){
+    if(MATCHS[i].dateObj && new Date().getTime() >= MATCHS[i].dateObj){
+      MATCHS.splice(i,1);
+    }
+  }
+  if(MATCHS.length !== avant && typeof afficher==="function") afficher();
+}, 30000);
+let jetTimer=null, jetMult=1, jetCrash=1, jetMise=0, jetEnCours=false;
+function jouerJet(){if(jetEnCours){encaisserJet();return;}if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseJet").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}solde-=mise;sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;jetMise=mise;jetMult=1;jetEnCours=true;let r=Math.random();if(r<0.05)jetCrash=1;else if(r<0.20)jetCrash=parseFloat((1+Math.random()*1).toFixed(2));else if(r<0.60)jetCrash=parseFloat((2+Math.random()*4).toFixed(2));else if(r<0.90)jetCrash=parseFloat((5+Math.random()*20).toFixed(2));else jetCrash=parseFloat((25+Math.random()*400).toFixed(2));document.getElementById("jetMsg").innerText="L'avion décolle... Encaisse avant Envolé !";document.getElementById("btnJet").innerText="💰 ENCAISSER - 1.00x";document.getElementById("btnJet").style.background="#00a651";document.getElementById("btnJet").style.color="#fff";document.getElementById("resultatJet").innerText="";jetTimer=setInterval(function(){jetMult=parseFloat((jetMult+0.08+jetMult*0.02).toFixed(2));document.getElementById("jetMult").innerText=jetMult.toFixed(2)+"x";document.getElementById("jetMult").style.color="#00e676";let avion=document.getElementById("jetAvion");let pos=Math.min(10+jetMult*2,80);avion.style.left=pos+"%";avion.style.bottom=(20+jetMult*0.5)+"px";document.getElementById("btnJet").innerText="💰 ENCAISSER - "+jetMult.toFixed(2)+"x = "+Math.floor(jetMise*jetMult)+" F";if(jetMult>=jetCrash){clearInterval(jetTimer);jetTimer=null;jetEnCours=false;document.getElementById("jetMult").innerText="Envolé ! "+jetCrash.toFixed(2)+"x";document.getElementById("jetMult").style.color="#ff5252";document.getElementById("jetMsg").innerText="💥 Envolé ! Tu as perdu -"+jetMise+" F";document.getElementById("btnJet").innerText="🚀 DÉCOLLER";document.getElementById("btnJet").style.background="#ffcc00";document.getElementById("btnJet").style.color="#000";document.getElementById("jetAvion").style.left="10px";document.getElementById("jetAvion").style.bottom="20px";ajouterCasinoHistoire("MALIBET JET ("+jetCrash.toFixed(2)+"x)",jetMise,"PERDU",-jetMise);sauvegarder();document.getElementById("solde").innerText=solde;}},120);}
+function encaisserJet(){if(!jetEnCours||!jetTimer)return;clearInterval(jetTimer);jetTimer=null;jetEnCours=false;let gain=Math.floor(jetMise*jetMult);solde+=gain;sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;document.getElementById("jetMult").innerText="GAGNÉ "+jetMult.toFixed(2)+"x";document.getElementById("jetMult").style.color="#ffcc00";document.getElementById("jetMsg").innerText="🎉 Tu as encaissé !";document.getElementById("resultatJet").innerText="🎉 GAGNÉ ! +"+gain+" F";document.getElementById("btnJet").innerText="🚀 DÉCOLLER";document.getElementById("btnJet").style.background="#ffcc00";document.getElementById("btnJet").style.color="#000";document.getElementById("jetAvion").style.left="10px";document.getElementById("jetAvion").style.bottom="20px";ajouterCasinoHistoire("MALIBET JET ("+jetMult.toFixed(2)+"x)",jetMise,"GAGNÉ",gain);}
+function jouerWild(){if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseWild").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}solde-=mise;let sym=['BAR','7️⃣','🍓','🍌','🔔','🍏','⭐'];let reels=[];for(let i=0;i<5;i++){let col=[];for(let j=0;j<4;j++)col.push(sym[Math.floor(Math.random()*sym.length)]);reels.push(col);}let html="";for(let r=0;r<4;r++){let ligne="";for(let c=0;c<5;c++)ligne+=reels[c][r]+" ";html+=ligne+"<br>";}document.getElementById("wildReels").innerHTML=html;let gagne=false;let gain=0;for(let r=0;r<4;r++){if(reels[0][r]===reels[1][r]&&reels[1][r]===reels[2][r]){gagne=true;gain=mise*3;break;}}if(reels[0][0]==='7️⃣'&&reels[1][0]==='7️⃣'&&reels[2][0]==='7️⃣'){gagne=true;gain=mise*10;}if(gagne){solde+=gain;document.getElementById("resultatWild").innerText="🎉 GAGNÉ ! +"+gain+" F - BONNE CHANCE !";ajouterCasinoHistoire("WILD HOT 40",mise,"GAGNÉ",gain);}else{document.getElementById("resultatWild").innerText="😢 PERDU -"+mise+" F - BONNE CHANCE !";ajouterCasinoHistoire("WILD HOT 40",mise,"PERDU",-mise);}sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;}
+function jouerWildAuto(){for(let i=0;i<3;i++){setTimeout(jouerWild,i*800);}}
+function jouerSweet(){if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseSweet").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}solde-=mise;let sym=['🍬','🍇','🍓','🍌','🍎','🍭','🧸','🍑','💎','❤️','🌀'];let grid="";let counts={};for(let r=0;r<4;r++){let ligne="";for(let c=0;c<5;c++){let s=sym[Math.floor(Math.random()*sym.length)];ligne+=s+" ";counts[s]=(counts[s]||0)+1;}grid+=ligne+"<br>";}document.getElementById("sweetGrid").innerHTML=grid;let max=0;let best="";for(let k in counts){if(counts[k]>max){max=counts[k];best=k;}}if(max>=6){let mult=max>=10?10:(max>=8?5:2);let gain=mise*mult;solde+=gain;document.getElementById("resultatSweet").innerText="🎉 GAGNÉ ! "+best+" x"+max+" = +"+gain+" F - GAINS "+gain+" !";ajouterCasinoHistoire("SWEET RUSH (x"+mult+")",mise,"GAGNÉ",gain);}else{document.getElementById("resultatSweet").innerText="😢 PERDU -"+mise+" F - BONNE CHANCE !";ajouterCasinoHistoire("SWEET RUSH",mise,"PERDU",-mise);}sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;}
+function jouerBuffalo(){if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseBuffalo").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}solde-=mise;let sym=['🦬','🐺','🐻','🦅','🦊','🦝','A','K','Q','J'];let reels=[];for(let i=0;i<5;i++){let col=[];for(let j=0;j<3;j++)col.push(sym[Math.floor(Math.random()*sym.length)]);reels.push(col);}let html="";for(let r=0;r<3;r++){let ligne="";for(let c=0;c<5;c++)ligne+=reels[c][r]+" ";html+=ligne+"<br>";}document.getElementById("buffaloReels").innerHTML=html;let buffles=0;reels.forEach(col=>col.forEach(s=>{if(s==='🦬')buffles++;}));let gagne=false;let gain=0;let msg="";if(buffles>=4){gagne=true;gain=mise*20;msg="🦬🦬🦬🦬 BUFFALO WILD ! GRAND JACKPOT ! +"+gain+" F";}else if(buffles>=3){gagne=true;gain=mise*5;msg="🦬🦬🦬 BUFFALO ! FREE SPINS ! +"+gain+" F";}else if(reels[0][1]===reels[1][1]&&reels[1][1]===reels[2][1]){gagne=true;gain=mise*3;msg="🎉 LIGNE GAGNANTE ! +"+gain+" F";}if(gagne){solde+=gain;document.getElementById("resultatBuffalo").innerText="🎉 "+msg;ajouterCasinoHistoire("BUFFALO",mise,"GAGNÉ",gain);}else{document.getElementById("resultatBuffalo").innerText="😢 PERDU -"+mise+" F - BONNE CHANCE !";ajouterCasinoHistoire("BUFFALO",mise,"PERDU",-mise);}sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;}
+function jouerSlot(){if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseSlot").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}let sym=['🍒','🍋','🍇','⭐','💎','7️⃣'];let a=sym[Math.floor(Math.random()*sym.length)];let b=sym[Math.floor(Math.random()*sym.length)];let c=sym[Math.floor(Math.random()*sym.length)];document.getElementById("slots").innerText=a+" "+b+" "+c;if(a===b&&b===c){let gain=mise*5;solde+=gain-mise;document.getElementById("resultatSlot").innerText="🎉 GAGNÉ ! +"+gain+" F";ajouterCasinoHistoire("Machine à Sous",mise,"GAGNÉ",gain);}else{solde-=mise;document.getElementById("resultatSlot").innerText="😢 PERDU -"+mise+" F";ajouterCasinoHistoire("Machine à Sous",mise,"PERDU",-mise);}sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;}
+function jouerRoulette(choix){if(!monTel){alert("Connecte-toi d'abord");return;}let mise=parseInt(document.getElementById("miseRoulette").value||0);if(mise<100){alert("Mise min 100 F");return;}if(mise>solde){alert("Solde insuffisant. Solde: "+solde);return;}let tirage=Math.random()<0.5?"rouge":"noir";if(tirage===choix){let gain=mise*2;solde+=gain-mise;document.getElementById("resultatRoulette").innerText="🎉 GAGNÉ ! C'était "+tirage+" +"+gain+" F";ajouterCasinoHistoire("Roulette "+choix,mise,"GAGNÉ",gain);}else{solde-=mise;document.getElementById("resultatRoulette").innerText="😢 PERDU ! C'était "+tirage+" -"+mise+" F";ajouterCasinoHistoire("Roulette "+choix,mise,"PERDU",-mise);}sauvegarder();document.getElementById("solde").innerText=solde;let s=document.getElementById("soldeCasinoTxt");if(s)s.innerText=solde;}
+function ajouterCasinoHistoire(jeu,mise,resultat,gain){mesCasino.unshift({jeu:jeu,mise:mise,resultat:resultat,gain:gain,date:new Date().toLocaleString()});afficherCasinoHistoire();}
+function afficherCasinoHistoire(){let div=document.getElementById("mesCasinoList");if(!div)return;if(mesCasino.length===0){div.innerHTML="Aucun jeu casino pour le moment.";return;}div.innerHTML=mesCasino.map(function(h){let coul=h.resultat==="GAGNÉ"?"#00a651":"#d00";let emoji=h.resultat==="GAGNÉ"?"✅":"❌";return '<div style="background:#222;color:#fff;padding:8px;margin:5px 0;border-radius:6px;border-left:4px solid '+coul+'"><b>'+emoji+' CASINO - '+h.jeu+'</b><br>Mise: '+h.mise+' F | <b style="color:'+coul+'">'+h.resultat+'</b> | Gain: '+h.gain+' F<br><small>'+h.date+'</small></div>';}).join("");}
+majBoutons();majNomHaut();majBonusTxt();afficher();majCoupon();
+if(typeof chargerMatchsAPI==="function") chargerMatchsAPI();
+</script>
+</body></html>
